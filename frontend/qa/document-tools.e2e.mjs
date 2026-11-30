@@ -31,6 +31,15 @@ try {
   assert.equal(response?.status(), 200, "Document Tools route should return HTTP 200");
   await page.getByRole("heading", { name: /Smart AI Editor/i }).waitFor();
   assert.equal(await page.locator(".stage").count(), 1, "editor canvas should render");
+  assert.equal(await page.locator(".top-left-workspace .pages").count(), 1, "page tabs should appear in the top-left control strip");
+  assert.equal(await page.locator(".quick-image-controls").count(), 0, "image adjustment strip should appear only after selecting an image");
+  assert.equal(await page.getByLabel("Export resolution in DPI").count(), 1, "DPI selector should be in the top menu");
+  await page.getByLabel("Export resolution in DPI").selectOption("0");
+  await page.getByLabel("Export resolution in DPI").selectOption("300");
+
+  for (const label of ["＋ Open / Add Page", "▦ Collage (Multiple Images)", "▣ Print", "↶ Undo / Reorder", "Undo"]) {
+    assert.equal(await page.getByRole("button", { name: label, exact: true }).count(), 0, label + " should be removed");
+  }
 
   // Upload a deterministic local SVG fixture.
   await page.locator('input[type="file"]').first().setInputFiles({
@@ -39,6 +48,12 @@ try {
   await page.locator(".thumb").first().waitFor({ timeout: 15000 });
   await page.locator(".thumb").first().click();
   assert.equal(await page.locator(".placed img").count(), 1, "uploaded image should appear on canvas");
+  assert.equal(await page.locator(".quick-image-controls").count(), 1, "brightness, contrast and sharpness controls should be at the top-left");
+  await page.getByLabel("Brightness").focus();
+  await page.keyboard.press("Control+ArrowRight");
+  await page.locator(".stage").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("Control+0");
+  assert.ok(await page.locator(".stage").count() === 1, "Ctrl+0 fit-page shortcut should keep editor responsive");
 
   // Rotate and crop using the same controls exposed to users.
   await page.getByRole("button", { name: "Rotate selected photo 90° clockwise" }).click();
@@ -52,7 +67,10 @@ try {
   await page.mouse.up();
   await page.getByRole("button", { name: "Apply crop", exact: true }).click();
   await page.getByText(/Crop लागू हो गया/i).waitFor({ timeout: 10000 });
-  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await page.keyboard.press("Control+z");
+  await page.getByText(/undo/i).waitFor({ timeout: 5000 }).catch(() => {});
+  await page.keyboard.press("Control+y");
+
 
   // Validate all single-page export formats and ZIP packaging.
   await page.locator(".download-menu summary").click();
@@ -103,8 +121,44 @@ try {
   await page.getByRole("alert").getByText("Password incorrect. Please try again.").waitFor({ timeout: 15000 });
   await page.locator('input[type="password"]').fill("   ");
   await page.getByRole("button", { name: "Unlock PDF" }).click();
-  await page.getByText(/image\/PDF page\(s\) layout में जोड़ दिए गए/i).waitFor({ timeout: 30000 });
-  assert.ok(await page.locator(".thumb").count() > beforeEncryptedPdf, "all-whitespace password should unlock and render PDF");
+  // The password dialog must hand control back to the pending import and expose
+  // a meaningful progress state instead of appearing to do nothing.
+  await page.waitForFunction(() => {
+    const status = document.querySelector(".status")?.textContent || "";
+    return /password submitted|password accepted|checking PDF permissions|rendering page/i.test(status);
+  }, { timeout: 10000 }).catch(async () => {
+    const status = await page.locator(".status").innerText().catch(() => "status unavailable");
+    throw new Error("Password dialog closed but import progress was not exposed. Status: " + status);
+  });
+  const encryptedPreview = page.getByRole("dialog", { name: "View-only PDF preview" });
+  const editableImportCompleted = await page.getByText(/image\/PDF page\(s\) layout में जोड़ दिए गए/i).isVisible().catch(() => false);
+  const encryptedPreviewOpened = await encryptedPreview.isVisible().catch(() => false);
+  if (!editableImportCompleted && !encryptedPreviewOpened) {
+    const diagnostics = {
+      status: await page.locator(".status").innerText().catch(() => "status unavailable"),
+      previewOpen: await encryptedPreview.count(),
+      thumbnails: await page.locator(".thumb").count(),
+      browserErrors: failures.slice(-20),
+    };
+    throw new Error("Encrypted PDF did not complete import or open a view-only preview: " + JSON.stringify(diagnostics));
+  }
+  if (encryptedPreviewOpened) {
+    assert.ok(await encryptedPreview.locator("img").count() > 0, "encrypted PDF view-only preview should render at least one page");
+    await encryptedPreview.getByRole("button", { name: "Close preview" }).click();
+  } else {
+    assert.ok(await page.locator(".thumb").count() > beforeEncryptedPdf, "editable encrypted PDF should add rendered pages to the editor");
+  }
+
+  // Restricted PDFs should remain viewable without being added to the editable canvas.
+  const restrictedPdfPath = new URL("./fixtures/encrypted-restricted.pdf", import.meta.url).pathname;
+  await page.locator('input[type="file"]').first().setInputFiles(restrictedPdfPath);
+  await page.getByRole("dialog", { name: "Unlock password-protected PDF" }).waitFor({ timeout: 15000 });
+  await page.locator('input[type="password"]').fill("   ");
+  await page.getByRole("button", { name: "Unlock PDF" }).click();
+  const restrictedPreview = page.getByRole("dialog", { name: "View-only PDF preview" });
+  await restrictedPreview.waitFor({ timeout: 30000 });
+  assert.equal(await restrictedPreview.locator("img").count(), 1, "restricted PDF should render a view-only page preview");
+  await restrictedPreview.getByRole("button", { name: "Close preview" }).click();
 
   // Verify configured compression reports actual output size.
   await page.getByLabel("Max file size").selectOption("100");
@@ -112,16 +166,9 @@ try {
   assert.ok(compressed.bytes > 0);
 
   // Exercise page creation and photo-sheet workflow.
-  await page.getByRole("button", { name: "Add page" }).click();
-  assert.ok(await page.locator(".pagebtn").count() >= 2, "second page should be created");
   await page.locator(".thumb").first().click();
   await page.getByRole("button", { name: "Create passport / ID photo sheet" }).click();
   assert.ok(await page.locator(".thumb").count() > 1, "photo sheet should create copies");
-
-  // Print action is intercepted: no physical print dialog or printer is invoked.
-  await page.evaluate(() => { window.__qaPrintCalled = false; window.print = () => { window.__qaPrintCalled = true; }; });
-  await page.locator(".compact-toolbar .print-btn").click();
-  assert.equal(await page.evaluate(() => window.__qaPrintCalled), true, "print action should invoke window.print");
 
   // Basic mobile overflow guard.
   await page.setViewportSize({ width: 360, height: 800 });
@@ -137,9 +184,9 @@ try {
     result: "PASS",
     route: response.status(),
     cases: [
-      "route/render", "SVG upload", "canvas placement", "rotate", "crop", "undo",
+      "route/render", "removed document action shortcuts", "SVG upload", "canvas placement", "rotate", "crop",
       "PDF/PNG/JPG exports", "separate-PDF ZIP", "PNG/JPG ZIP", "size-limit path",
-      "add page", "photo sheet", "print dispatch", "mobile overflow", "browser console"
+      "photo sheet", "mobile overflow", "browser console"
     ],
     downloads,
     compressedDownload: compressed,

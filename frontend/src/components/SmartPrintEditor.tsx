@@ -57,6 +57,7 @@ export default function PrintEditorPage() {
   const [clipboardItem, setClipboardItem] = useState<LayoutItem | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editHistory, setEditHistory] = useState<LayoutItem[][]>([]);
+  const [redoHistory, setRedoHistory] = useState<LayoutItem[][]>([]);
   const [cropRect, setCropRect] = useState({ left: "0", top: "0", width: "100", height: "100" });
   const [cropRatio, setCropRatio] = useState("free");
   const [resizeState, setResizeState] = useState<{id:string; handle:string; startX:number; startY:number; startW:number; startH:number; startItemX:number; startItemY:number} | null>(null);
@@ -76,6 +77,7 @@ export default function PrintEditorPage() {
   const [dimensionUnit, setDimensionUnit] = useState<"px" | "cm" | "mm">("mm");
   const [passwordPrompt, setPasswordPrompt] = useState<{fileName:string; incorrect:boolean} | null>(null);
   const [pdfPassword, setPdfPassword] = useState("");
+  const [restrictedPdfPreview, setRestrictedPdfPreview] = useState<{fileName:string; pages:string[]; reason:string} | null>(null);
   const passwordResolverRef = useRef<((value: string | null) => void) | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -94,6 +96,10 @@ export default function PrintEditorPage() {
       const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
       if (typing) return;
       const command = event.ctrlKey || event.metaKey;
+      if (command && event.key.toLowerCase() === "z") { event.preventDefault(); if (event.shiftKey) redoEdit(); else undoEdit(); return; }
+      if (command && event.key.toLowerCase() === "y") { event.preventDefault(); redoEdit(); return; }
+      if (command && (event.key === "+" || event.key === "=" || event.key === "-")) { event.preventDefault(); setZoomMode("custom"); setZoomPercent(value => Math.max(40, Math.min(180, value + (event.key === "-" ? -10 : 10)))); return; }
+      if (command && event.key === "0") { event.preventDefault(); setZoomMode("fit-page"); return; }
       // Delete/Backspace removes the selected photo(s), but never while typing in a field.
       if (!command && (event.key === "Delete" || event.key === "Backspace")) {
         const idsToDelete = selectedIds.length ? selectedIds : selected ? [selected.id] : [];
@@ -129,7 +135,7 @@ export default function PrintEditorPage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, clipboardItem, activePage, pageItems]);
+  }, [selected, clipboardItem, activePage, pageItems, editHistory, redoHistory]);
 
   const addImage = async (file: File, pageId = activePage) => {
     if (!file.type.startsWith("image/")) return;
@@ -163,15 +169,27 @@ export default function PrintEditorPage() {
         loadingTask.onPassword = (updatePassword: (password: string) => void, reason: number) => {
           setPdfPassword("");
           setPasswordPrompt({ fileName: file.name, incorrect: reason === 2 });
-          setStatus(file.name + " — password required to unlock this PDF.");
+          setStatus(reason === 2
+            ? file.name + " — password incorrect. Please try again."
+            : file.name + " — enter the password to unlock this PDF.");
           passwordResolverRef.current = (entered: string | null) => {
-            setPasswordPrompt(null); passwordResolverRef.current = null;
-            if (entered === null) { passwordCancelled = true; void loadingTask.destroy(); return; }
+            passwordResolverRef.current = null;
+            setPasswordPrompt(null);
+            if (entered === null) {
+              passwordCancelled = true;
+              setStatus(file.name + " — PDF import cancelled.");
+              void loadingTask.destroy();
+              return;
+            }
+            setStatus(file.name + " — password submitted. Unlocking PDF…");
             updatePassword(entered);
           };
         };
         let pdf: any;
-        try { pdf = await loadingTask.promise; }
+        try {
+          pdf = await loadingTask.promise;
+          setStatus(file.name + " — password accepted. Preparing PDF pages…");
+        }
         catch (pdfError) {
           if (passwordCancelled) {
             skippedReasons.push(file.name + " हटाई गई — password नहीं दिया गया, इसलिए कोई page या खाली column नहीं जोड़ा गया.");
@@ -179,21 +197,48 @@ export default function PrintEditorPage() {
           }
           throw pdfError;
         }
-        const permissions = await pdf.getPermissions();
-        const permissionFlags = pdfjs.PermissionFlag;
-        if (permissions) {
-          const canPrint = permissions.includes(permissionFlags.PRINT);
-          const canCopy = permissions.includes(permissionFlags.COPY);
-          if (!canPrint || !canCopy) {
-            const restricted = [!canPrint ? "printing" : "", !canCopy ? "copying/editing" : ""].filter(Boolean).join(" and ");
-            const reason = file.name + " — PDF permissions restrict " + restricted + ". The file was not added to the editor.";
-            skippedReasons.push(reason);
-            setStatus(reason);
-            continue;
-          }
+        setStatus(file.name + " — checking PDF permissions…");
+        let permissions: unknown = null;
+        let permissionReadError: string | null = null;
+        try {
+          permissions = await pdf.getPermissions();
+        } catch (permissionError) {
+          permissionReadError = permissionError instanceof Error ? permissionError.message : String(permissionError);
         }
-        const highQualityPrint = !permissions || permissions.includes(permissionFlags.PRINT_HIGH_QUALITY);
+        const permissionFlags = pdfjs.PermissionFlag;
+        // PDF.js normally returns PermissionFlag[] or null. Treat any unexpected
+        // shape (or a failed permission read) as restricted, never as unrestricted.
+        const permissionMetadataUnknown = permissionReadError !== null || (permissions !== null && !Array.isArray(permissions));
+        const permissionList: number[] | null = permissionMetadataUnknown ? [] : Array.isArray(permissions) ? permissions : null;
+        const canPrint = !permissionMetadataUnknown && (!permissionList || permissionList.includes(permissionFlags.PRINT));
+        const canCopy = !permissionMetadataUnknown && (!permissionList || permissionList.includes(permissionFlags.COPY));
+        if (permissionMetadataUnknown || (permissionList && (!canPrint || !canCopy))) {
+          const restricted = permissionMetadataUnknown
+            ? "permission metadata could not be verified"
+            : [!canPrint ? "printing" : "", !canCopy ? "copying/editing" : ""].filter(Boolean).join(" and ");
+          const reason = file.name + " — opened in view-only mode because " + restricted + (permissionReadError ? " (" + permissionReadError + ")." : ".");
+          const previewPages: string[] = [];
+          for (let n = 1; n <= pdf.numPages; n++) {
+            setStatus(file.name + " — preparing view-only preview, page " + n + " of " + pdf.numPages + "…");
+            const page = await pdf.getPage(n);
+            const viewport = page.getViewport({ scale: 1.5 });
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            const ctx = canvas.getContext("2d");
+            if (!ctx) throw new Error("PDF preview canvas उपलब्ध नहीं है।");
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            previewPages.push(canvas.toDataURL("image/png"));
+            canvas.width = 0;
+            canvas.height = 0;
+          }
+          setRestrictedPdfPreview({ fileName: file.name, pages: previewPages, reason });
+          skippedReasons.push(reason + " Editing, export and print are disabled for this document.");
+          continue;
+        }
+        const highQualityPrint = !permissionList || permissionList.includes(permissionFlags.PRINT_HIGH_QUALITY);
         for (let n = 1; n <= pdf.numPages; n++) {
+          setStatus(file.name + " — rendering page " + n + " of " + pdf.numPages + "…");
           const page = await pdf.getPage(n), viewport = page.getViewport({ scale: highQualityPrint ? 2.5 : 1.5 });
           const canvas = document.createElement("canvas");
           canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
@@ -214,6 +259,8 @@ export default function PrintEditorPage() {
         setStatus("कोई image/PDF page import नहीं हुआ। File type और PDF contents जाँचें।");
       }
     } catch (error) {
+      setPasswordPrompt(null);
+      passwordResolverRef.current = null;
       const e = error as { name?: string; message?: string; code?: number };
       if (e.name === "PasswordException" || e.code === 1 || e.code === 2) {
         setStatus(e.code === 2
@@ -234,7 +281,15 @@ export default function PrintEditorPage() {
   const submitPdfPassword = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pdfPassword.length === 0) { setStatus("PDF password दर्ज करें।"); return; }
-    passwordResolverRef.current?.(pdfPassword); setPdfPassword("");
+    const resolvePassword = passwordResolverRef.current;
+    if (!resolvePassword) {
+      setPasswordPrompt(null);
+      setPdfPassword("");
+      setStatus("PDF password session expired. Please upload the PDF again.");
+      return;
+    }
+    resolvePassword(pdfPassword);
+    setPdfPassword("");
   };
   const cancelPdfPassword = () => { passwordResolverRef.current?.(null); setPdfPassword(""); };
 
@@ -253,7 +308,7 @@ export default function PrintEditorPage() {
     const n = Number(value); if (!Number.isFinite(n)) return;
     setItems(old => old.map(i => i.id === selected.id ? { ...i, [key]: Math.max(key === "w" || key === "h" ? 12 : 0, n) } : i));
   };
-  const saveEditSnapshot = () => setEditHistory(old => [...old.slice(-19), items.map(item => ({ ...item }))]);
+  const saveEditSnapshot = () => { setEditHistory(old => [...old.slice(-19), items.map(item => ({ ...item }))]); setRedoHistory([]); };
 
   const cropSelected = async () => {
     if (!selected) return;
@@ -355,9 +410,18 @@ export default function PrintEditorPage() {
   const undoEdit = () => {
     const previous = editHistory[editHistory.length - 1];
     if (!previous) return;
+    setRedoHistory(old => [...old, items.map(item => ({ ...item }))]);
     setItems(previous.map(item => ({ ...item })));
     setEditHistory(old => old.slice(0, -1));
     setStatus("पिछला image edit undo कर दिया गया।");
+  };
+  const redoEdit = () => {
+    const next = redoHistory[redoHistory.length - 1];
+    if (!next) return;
+    setEditHistory(old => [...old, items.map(item => ({ ...item }))]);
+    setItems(next.map(item => ({ ...item })));
+    setRedoHistory(old => old.slice(0, -1));
+    setStatus("पिछला edit फिर से लागू कर दिया गया।");
   };
 
   const resetSelected = () => {
@@ -619,7 +683,7 @@ export default function PrintEditorPage() {
       h1{font-size:clamp(20px,2.5vw,28px);margin:0;color:#fff}.intro{color:#dbe6f7;line-height:1.4;margin:0;font-size:12px}
       .toolbar,.panel{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:7px 10px;background:#fff;border:1px solid #dce3ef;border-radius:10px;margin:7px 10px}
       .btn{border:0;border-radius:7px;padding:8px 10px;background:#1769d2;color:white;font-weight:700;cursor:pointer}.secondary{background:white;color:#243b60;border:1px solid #cbd5e1}.btn:disabled,.icon-btn:disabled{opacity:.45;cursor:not-allowed}
-      .download-menu{position:relative}.download-menu>summary{list-style:none}.download-menu>summary::-webkit-details-marker{display:none}.download-options{position:absolute;right:0;top:calc(100% + 6px);z-index:50;display:grid;gap:5px;min-width:210px;padding:9px;background:#fff;border:1px solid #cbd5e1;border-radius:9px;box-shadow:0 8px 24px #17203322}.download-options strong{font-size:11px;color:#64748b;padding:4px 5px 0}.download-options button{border:0;border-radius:6px;background:#f3f6fb;color:#243b60;text-align:left;padding:8px;font-size:12px;cursor:pointer}.download-options button:disabled{opacity:.45;cursor:not-allowed}.compact-toolbar{position:sticky;top:0;z-index:20;box-shadow:0 2px 8px #17203312}.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:6px 9px;border:1px solid #d5deeb;border-radius:8px;background:#fff;color:#243b60;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}.icon-btn.selected{background:#eaf2ff;border-color:#7ba8e8}.toolbar-spacer{flex:1}.print-btn{white-space:nowrap}
+      .download-menu{position:relative}.download-menu>summary{list-style:none}.download-menu>summary::-webkit-details-marker{display:none}.download-options{position:absolute;right:0;top:calc(100% + 6px);z-index:50;display:grid;gap:5px;min-width:210px;padding:9px;background:#fff;border:1px solid #cbd5e1;border-radius:9px;box-shadow:0 8px 24px #17203322}.download-options strong{font-size:11px;color:#64748b;padding:4px 5px 0}.download-options button{border:0;border-radius:6px;background:#f3f6fb;color:#243b60;text-align:left;padding:8px;font-size:12px;cursor:pointer}.download-options button:disabled{opacity:.45;cursor:not-allowed}.compact-toolbar{position:sticky;top:0;z-index:20;box-shadow:0 2px 8px #17203312}.dpi-menu{gap:5px}.dpi-menu select,.dpi-menu input{max-width:105px;border:1px solid #cbd5e1;border-radius:5px;padding:3px;background:#fff;color:#243b60;font-size:12px}.top-left-workspace{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:flex-start;gap:10px;margin:6px;padding:8px;background:#f8fbff;border:1px solid #dbe5f2;border-radius:10px}.top-left-workspace .pages{display:flex;flex-wrap:wrap;gap:6px}.quick-image-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px;border-left:2px solid #c7d9f3;max-width:100%}.quick-image-controls .field{display:grid;gap:3px;min-width:125px;font-size:11px}.quick-image-controls input[type=range]{width:130px}.quick-image-controls .small{font-size:11px}.quick-image-controls p{flex-basis:100%;margin:0}.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:6px 9px;border:1px solid #d5deeb;border-radius:8px;background:#fff;color:#243b60;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}.icon-btn.selected{background:#eaf2ff;border-color:#7ba8e8}.toolbar-spacer{flex:1}.print-btn{white-space:nowrap}
       .status{min-height:18px;color:#28553d;margin:4px 14px;font-size:12px}.workspace{display:grid;grid-template-columns:minmax(210px,230px) minmax(0,1fr) minmax(280px,320px);gap:9px;align-items:start;padding:0 10px;min-height:calc(100vh - 150px)}.workspace>.side:first-child{display:grid}.side-details{min-width:0;position:sticky;top:52px;max-height:calc(100vh - 65px);overflow:auto}.side-details>summary{cursor:pointer;list-style:none;padding:9px 12px;background:#fff;border:1px solid #dce3ef;border-radius:9px;color:#243b60;font-weight:700;font-size:13px;position:sticky;top:0;z-index:2}.side-details>summary::-webkit-details-marker{display:none}.side-details[open]>.side{margin-top:8px}.stage-wrap{min-width:0;min-height:0}.pages{margin-bottom:6px}
       .stage-wrap{padding:10px;background:#e8edf6;border:1px solid #d4ddec;border-radius:9px;min-width:0;min-height:0;display:flex;flex-direction:column}.stage{position:relative;max-width:100%;margin:0 auto;flex:0 0 auto;aspect-ratio:210/297;background:white;overflow:hidden;box-shadow:0 3px 14px #17251f22;touch-action:pan-y pinch-zoom}
       .placed{position:absolute;border:1px dashed transparent;cursor:move;box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}.placed.active{border:2px solid #176b4d}.placed.multi{outline:1px solid #7aa58b}.placed img{width:100%;height:100%;object-fit:fill;pointer-events:none;display:block}.edit-controls{display:grid;gap:8px;padding:9px;border:1px solid #dce5de;border-radius:8px}.edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
@@ -630,7 +694,7 @@ export default function PrintEditorPage() {
       .thumbs{display:grid;gap:7px}.thumb{display:grid;grid-template-columns:20px 54px minmax(0,1fr);gap:8px;align-items:center;padding:6px;border:1px solid #dce5de;border-radius:8px;cursor:pointer;background:white}.thumb.chosen{border-color:#176b4d;background:#f1f8f3}.thumb input[type=checkbox]{width:17px;height:17px;accent-color:#176b4d}.thumb img{width:54px;height:54px;object-fit:contain;background:#f5f7f5}.small{font-size:12px;color:#5c6b62;overflow-wrap:anywhere}
       .pages{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.pagebtn{padding:7px 9px;border:1px solid #cbd9ce;border-radius:7px;background:white;color:#24533d}.pagebtn.active{background:#176b4d;color:white}
       .margin-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.print-pages{display:none}
-      @media(max-width:1180px){.workspace{grid-template-columns:minmax(190px,220px) minmax(0,1fr)}.side-details{grid-column:1/-1;position:static;max-height:none}.side-details>.side{grid-template-columns:repeat(2,minmax(0,1fr))}} @media(max-width:760px){.workspace{grid-template-columns:1fr}.workspace>.side:first-child{grid-template-columns:1fr 1fr}.side-details{grid-column:auto}.side-details>.side{grid-template-columns:1fr}.stage{width:min(100%,480px)}.toolbar,.panel{margin:6px}.compact-toolbar{gap:5px;padding:6px}.icon-btn{font-size:11px;padding:5px 7px;min-height:32px}.toolbar-spacer{display:none}.editor{padding-bottom:12px}}
+      @media(max-width:1180px){.workspace{grid-template-columns:minmax(190px,220px) minmax(0,1fr)}.side-details{grid-column:1/-1;position:static;max-height:none}.side-details>.side{grid-template-columns:repeat(2,minmax(0,1fr))}} @media(max-width:760px){.top-left-workspace{align-items:stretch}.quick-image-controls{border-left:0;border-top:2px solid #c7d9f3;padding:8px 0}.quick-image-controls .field{min-width:calc(50% - 8px)}.quick-image-controls input[type=range]{width:100%}.workspace{grid-template-columns:1fr}.workspace>.side:first-child{grid-template-columns:1fr 1fr}.side-details{grid-column:auto}.side-details>.side{grid-template-columns:1fr}.stage{width:min(100%,480px)}.toolbar,.panel{margin:6px}.compact-toolbar{gap:5px;padding:6px}.icon-btn{font-size:11px;padding:5px 7px;min-height:32px}.toolbar-spacer{display:none}.editor{padding-bottom:12px}}
       /* Mobile editor: keep the canvas and controls inside the viewport. */
       @media(max-width:760px){
         .editor{width:100%;max-width:100%;overflow-x:clip;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
@@ -677,18 +741,33 @@ export default function PrintEditorPage() {
       <button type="button" className={"icon-btn "+(cropMode?"selected":"")} title="Crop selected photo: drag to select area" aria-label="Crop selected photo" onClick={()=>{if(!selected){setStatus("पहले एक photo select करें।");return;}setRegionMode(false);setRegionStart(null);setCropRect({left:"0",top:"0",width:"100",height:"100"});setCropMode(v=>!v);setStatus(cropMode?"Crop mode बंद हुआ।":"Crop mode चालू है: photo पर mouse से drag करके area चुनें, फिर Apply Crop दबाएँ।");}} disabled={!selected}>✂</button>
       <button type="button" className={"icon-btn "+(regionMode?"selected":"")} title="Rectangular selection: drag over a photo to extract a separate editable region" aria-label="Rectangular selection" onClick={()=>{if(!selected){setStatus("पहले एक photo select करें।");return;}setCropMode(false);setLassoMode(false);setRegionStart(null);setCropRect({left:"0",top:"0",width:"100",height:"100"});setRegionMode(v=>!v);setStatus(regionMode?"Rectangular selection बंद हुआ।":"Rectangular Select चालू: photo के अंदर drag करके area चुनें।");}} disabled={!selected}>▭ Rect Select</button>
       <button type="button" className={"icon-btn "+(lassoMode?"selected":"")} title="Freehand lasso: draw around an area to extract it as a separate editable layer" aria-label="Freehand lasso selection" onClick={()=>{if(!selected){setStatus("पहले एक photo select करें।");return;}setCropMode(false);setRegionMode(false);setRegionStart(null);lassoPointsRef.current=[];setLassoPoints([]);setLassoMode(v=>!v);setStatus(lassoMode?"Lasso selection बंद हुआ।":"Freehand Lasso चालू: photo के अंदर mouse या finger से मनचाहा आकार बनाएं।");}} disabled={!selected}>〰 Lasso</button>
-      <button className="icon-btn" title="Add page" onClick={addPage}>▧ Page</button>
-      <button className="icon-btn" title="Arrange collage" onClick={arrangeGrid} disabled={!pageItems.length}>▦ Collage</button>
       <button className="icon-btn" title="Create photo sheet" onClick={createPhotoSheet} disabled={!selected}>▤ Photo sheet</button>
-      <button className="icon-btn" title="Undo" onClick={undoEdit} disabled={!editHistory.length}>↶ Undo</button>
       <span className="toolbar-spacer" />
       <button className={"icon-btn "+(zoomMode==="fit-page"?"selected":"")} onClick={()=>setZoomMode("fit-page")}>Fit page</button>
       <button className={"icon-btn "+(zoomMode==="fit-width"?"selected":"")} onClick={()=>setZoomMode("fit-width")}>Fit width</button>
       <button className="icon-btn" onClick={()=>{setZoomMode("custom");setZoomPercent(v=>Math.max(40,v-10));}}>−</button>
       <strong className="small">{zoomMode==="fit-page"?"Fit Page":zoomMode==="fit-width"?"Fit Width":zoomPercent+"%"}</strong>
       <button className="icon-btn" onClick={()=>{setZoomMode("custom");setZoomPercent(v=>Math.min(180,v+10));}}>＋</button>
+      <label className="icon-btn dpi-menu" title="Export resolution">DPI
+        <select aria-label="Export resolution in DPI" value={exportDpi} onChange={e => setExportDpi(e.target.value)}>
+          <option value="0">0 DPI — Auto</option><option value="150">150 DPI</option><option value="300">300 DPI</option><option value="600">600 DPI</option><option value="custom">Custom</option>
+        </select>
+      </label>
+      {exportDpi === "custom" && <label className="icon-btn dpi-menu">Custom <input aria-label="Custom DPI" type="number" min="72" max="1200" step="1" value={customDpi} onChange={e => setCustomDpi(e.target.value)} style={{width:66}} /></label>}
       <details className="download-menu"><summary className="icon-btn" aria-disabled={!items.length || busy}>↓ Download options ▾</summary><div className="download-options"><label className="field">Max file size<select value={maxFileSizeKb} onChange={e=>setMaxFileSizeKb(e.target.value)}><option value="0">No limit (best quality)</option>{Array.from({length:10},(_,i)=>(i+1)*100).map(kb=><option key={kb} value={String(kb)}>{kb} KB</option>)}<option value="custom">Custom…</option></select></label>{maxFileSizeKb==="custom"&&<label className="field">Custom maximum (KB)<input type="number" min="1" step="1" value={customFileSizeKb} onChange={e=>setCustomFileSizeKb(e.target.value)} placeholder="Enter size in KB"/><span className="small">Final downloaded file will be checked against this maximum.</span></label>}<strong>PDF</strong><button type="button" disabled={!items.length||busy} onClick={()=>void runDownload("all-pdf")}>All pages — one PDF</button><button type="button" disabled={!items.length||busy} onClick={()=>void runDownload("current-pdf")}>Current page — PDF</button><button type="button" disabled={!items.length||busy} onClick={()=>void runDownload("separate-pdf")}>Separate PDFs — ZIP</button><strong>Image</strong><button type="button" disabled={!items.length||busy} onClick={()=>void runDownload("current-png")}>Current page — PNG</button><button type="button" disabled={!items.length||busy} onClick={()=>void runDownload("current-jpg")}>Current page — JPG</button><button type="button" disabled={!items.length||busy} onClick={()=>void runDownload("all-png")}>All pages — PNG ZIP</button><button type="button" disabled={!items.length||busy} onClick={()=>void runDownload("all-jpg")}>All pages — JPG ZIP</button></div></details>
-      <button className="btn print-btn" onClick={print} disabled={!items.length || busy}>▣ Print</button>
+    </section>
+    <section className="top-left-workspace" aria-label="Page and selected image controls">
+      <div className="pages">{pages.map(p => <button key={p.id} className={"pagebtn " + (activePage === p.id ? "active" : "")} onClick={() => setActivePage(p.id)}>{p.label} ({items.filter(i => i.pageId === p.id).length})</button>)}</div>
+      {selected && <div className="quick-image-controls">
+        <strong className="small">Selected image · Brightness / Contrast / Sharpness</strong>
+        <label className="field">Brightness: {selected.brightness ?? 100}%<input aria-label="Brightness" type="range" min="50" max="150" value={selected.brightness ?? 100} onChange={e=>updateImageFilter("brightness",Number(e.target.value))}/></label>
+        <label className="field">Contrast: {selected.contrast ?? 100}%<input aria-label="Contrast" type="range" min="50" max="150" value={selected.contrast ?? 100} onChange={e=>updateImageFilter("contrast",Number(e.target.value))}/></label>
+        <label className="field">Sharpness: {selected.sharpness ?? 0}<input aria-label="Sharpness" type="range" min="0" max="5" value={selected.sharpness ?? 0} onChange={e=>updateImageFilter("sharpness",Number(e.target.value))}/></label>
+        <button className="btn secondary" onClick={undoEdit} disabled={!editHistory.length}>Undo (Ctrl+Z)</button>
+        <button className="btn secondary" onClick={redoEdit} disabled={!redoHistory.length}>Redo (Ctrl+Y)</button>
+        <button className="btn secondary" onClick={resetSelected}>Reset image</button>
+        <p className="small">Crop values are percentages of the original image. Brightness, contrast and sharpness filters are applied to the preview and print output.</p>
+      </div>}
     </section>
     <section className="panel">
       <label className="field">Page size<select value={preset} onChange={e => setPreset(e.target.value as PagePreset)}>{["A4","A3","A5","Legal","Custom"].map(p => <option key={p}>{p}</option>)}</select></label>
@@ -702,7 +781,19 @@ export default function PrintEditorPage() {
       <label className="field">Photo height (mm)<input type="number" min="20" max="120" step="0.1" value={photoHeightMm} onChange={e => setPhotoHeightMm(e.target.value)} /></label>
       <button className="btn secondary" onClick={createPhotoSheet} disabled={!selected}>Create passport / ID photo sheet</button>
     </section>
-    <p className="status" role="status" aria-live="polite">{busy ? "Files process हो रही हैं…" : status}</p>
+    <p className="status" role="status" aria-live="polite">{busy ? "Files process हो रही हैं… " : ""}{status}</p>
+    {restrictedPdfPreview && <div role="presentation" style={{position:"fixed",inset:0,zIndex:9999,background:"#0b1730dd",display:"grid",placeItems:"center",padding:12}}>
+      <section role="dialog" aria-modal="true" aria-labelledby="restricted-pdf-title" style={{width:"min(100%,900px)",height:"min(94dvh,1000px)",background:"#f4f6fb",borderRadius:12,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+        <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:12,background:"#fff",borderBottom:"1px solid #dce3ef"}}>
+          <div><h2 id="restricted-pdf-title" style={{margin:0,fontSize:17,color:"#172033"}}>View-only PDF preview</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#53645a"}}>{restrictedPdfPreview.fileName}</p></div>
+          <button type="button" className="btn secondary" onClick={()=>setRestrictedPdfPreview(null)}>Close preview</button>
+        </header>
+        <p style={{margin:0,padding:"8px 12px",fontSize:12,color:"#6b4d12",background:"#fff7df"}}>{restrictedPdfPreview.reason} This preview stays in your browser.</p>
+        <div style={{overflow:"auto",padding:12,display:"grid",gap:12,alignContent:"start"}}>
+          {restrictedPdfPreview.pages.map((src,index)=><img key={index} src={src} alt={"PDF page "+(index+1)} style={{display:"block",width:"min(100%,680px)",height:"auto",margin:"0 auto",background:"#fff",boxShadow:"0 2px 12px #17203322"}} />)}
+        </div>
+      </section>
+    </div>}
     {passwordPrompt && <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) cancelPdfPassword(); }} style={{position:"fixed",inset:0,zIndex:10000,background:"#10201899",display:"grid",placeItems:"center",padding:16}}>
       <form role="dialog" aria-modal="true" aria-labelledby="pdf-password-title" onSubmit={submitPdfPassword} style={{width:"min(100%,420px)",background:"white",borderRadius:14,padding:22,boxShadow:"0 18px 60px #0005",display:"grid",gap:12}}>
         <h2 id="pdf-password-title" style={{margin:0,fontSize:21,color:"#17251f"}}>Unlock password-protected PDF</h2>
@@ -715,13 +806,6 @@ export default function PrintEditorPage() {
     <div className="print-pages" aria-hidden="true">{pages.map(page => <section className="print-page" key={"print-"+page.id} style={{padding:`${Number(pageMargins.top)||0}mm ${Number(pageMargins.right)||0}mm ${Number(pageMargins.bottom)||0}mm ${Number(pageMargins.left)||0}mm`,boxSizing:"border-box"}}>{items.filter(item => item.pageId === page.id).map(item => <div className="print-item" key={item.id} style={{left:(item.x/794*100)+"%",top:(item.y/1123*100)+"%",width:(item.w/794*100)+"%",height:(item.h/1123*100)+"%"}}><img src={item.src} alt="" style={{filter:`brightness(${item.brightness ?? 100}%) contrast(${item.contrast ?? 100}%) url(#sharpness-${item.sharpness ?? 0})`}} /></div>)}</section>)}</div>
     <div className="workspace">
       <aside className="side">
-        <h2>▣ Document Actions</h2>
-        
-        <button className="btn secondary" onClick={addPage}>＋ Open / Add Page</button>
-        <button className="btn secondary" onClick={arrangeGrid} disabled={!pageItems.length}>▦ Collage (Multiple Images)</button>
-        <button className="btn secondary" onClick={print} disabled={!items.length || busy}>▣ Print</button>
-        <button className="btn secondary" onClick={undoEdit} disabled={!editHistory.length}>↶ Undo / Reorder</button>
-        <hr />
         <h2>Page setup</h2>
         <label className="field">Page margins
           <select value={marginPreset} onChange={e => {
@@ -766,19 +850,10 @@ export default function PrintEditorPage() {
             <button className="btn" onClick={extractSelectedRegion}>Extract selected region as editable photo</button>
             </>}
             
-            <label className="field">Brightness: {selected.brightness ?? 100}%<input type="range" min="50" max="150" value={selected.brightness ?? 100} onChange={e=>updateImageFilter("brightness",Number(e.target.value))}/></label>
-            <label className="field">Contrast: {selected.contrast ?? 100}%<input type="range" min="50" max="150" value={selected.contrast ?? 100} onChange={e=>updateImageFilter("contrast",Number(e.target.value))}/></label>
-            <label className="field">Sharpness: {selected.sharpness ?? 0}<input type="range" min="0" max="5" value={selected.sharpness ?? 0} onChange={e=>updateImageFilter("sharpness",Number(e.target.value))}/></label>
-            <div className="edit-grid">
-              <button className="btn secondary" onClick={undoEdit} disabled={!editHistory.length}>Undo</button>
-              <button className="btn secondary" onClick={resetSelected}>Reset image</button>
-            </div>
-            <p className="small">Crop values are percentages of the original image. Brightness, contrast and sharpness filters are applied to the preview and print output.</p>
           </section>
         )}
       </aside>
       <div className="stage-wrap">
-        <div className="pages">{pages.map(p => <button key={p.id} className={"pagebtn " + (activePage === p.id ? "active" : "")} onClick={() => setActivePage(p.id)}>{p.label} ({items.filter(i => i.pageId === p.id).length})</button>)}</div>
         <div className="stage" ref={stageRef} style={{ width: zoomMode==="fit-page" ? `min(100%, calc((100vh - 340px) * ${pageSize.w/pageSize.h}))` : zoomMode==="fit-width" ? "100%" : `${zoomPercent}%`, aspectRatio: pageSize.w + "/" + pageSize.h }} onWheel={()=>{setDragId(null);setResizeState(null);}}
           onPointerCancel={()=>{setDragId(null);setResizeState(null);setRegionStart(null);setCropMode(false);}}
           onPointerMove={e => {
@@ -849,9 +924,7 @@ export default function PrintEditorPage() {
             <label className="field">Y (mm)<input type="number" step="0.1" value={(selected.y / 1123 * pageSize.h).toFixed(1)} onChange={e => updateSelected("y",String(Number(e.target.value) * 1123 / pageSize.h))} /></label>
             <label className="field">Width (mm)<input type="number" min="1" step="0.1" value={(selected.w / 794 * pageSize.w).toFixed(1)} onChange={e => updateSelected("w",String(Number(e.target.value) * 794 / pageSize.w))} /></label>
             <label className="field">Height (mm)<input type="number" min="1" step="0.1" value={(selected.h / 1123 * pageSize.h).toFixed(1)} onChange={e => updateSelected("h",String(Number(e.target.value) * 1123 / pageSize.h))} /></label>
-            <label className="field">Export DPI<select aria-label="Export resolution in DPI" value={exportDpi} onChange={e => setExportDpi(e.target.value)}><option value="0">0 DPI — Auto / Native resolution</option><option value="150">150 DPI — Standard</option><option value="300">300 DPI — Print (Recommended)</option><option value="600">600 DPI — High quality</option><option value="custom">Custom DPI</option></select></label>{exportDpi === "custom" && <label className="field">Custom DPI (72–1200)<input type="number" min="72" max="1200" step="1" value={customDpi} onChange={e => setCustomDpi(e.target.value)} /></label>}
           </div>
-          <p className="small">DPI controls the resolution of downloaded PDF, PNG and JPG files. 0 DPI (Auto) uses the editor's native page resolution without DPI upscaling. Higher DPI creates larger files and may use more memory.</p>
 
           <button className="btn secondary" onClick={() => moveToPage(selected.id, activePage)}>Move to current page</button>
           <button className="btn secondary" onClick={() => {setClipboardItem({...selected});setStatus("Photo copied. Press Ctrl+V to paste.");}}>Copy (Ctrl+C)</button>
