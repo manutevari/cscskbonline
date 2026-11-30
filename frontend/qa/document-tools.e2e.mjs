@@ -31,6 +31,9 @@ try {
   assert.equal(response?.status(), 200, "Document Tools route should return HTTP 200");
   await page.getByRole("heading", { name: /Smart AI Editor/i }).waitFor();
   assert.equal(await page.locator(".stage").count(), 1, "editor canvas should render");
+  for (const label of ["＋ Open / Add Page", "▦ Collage (Multiple Images)", "▣ Print", "↶ Undo / Reorder"]) {
+    assert.equal(await page.getByRole("button", { name: label, exact: true }).count(), 0, label + " should be removed");
+  }
 
   // Upload a deterministic local SVG fixture.
   await page.locator('input[type="file"]').first().setInputFiles({
@@ -52,7 +55,6 @@ try {
   await page.mouse.up();
   await page.getByRole("button", { name: "Apply crop", exact: true }).click();
   await page.getByText(/Crop लागू हो गया/i).waitFor({ timeout: 10000 });
-  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
 
   // Validate all single-page export formats and ZIP packaging.
   await page.locator(".download-menu summary").click();
@@ -142,16 +144,9 @@ try {
   assert.ok(compressed.bytes > 0);
 
   // Exercise page creation and photo-sheet workflow.
-  await page.getByRole("button", { name: "Add page" }).click();
-  assert.ok(await page.locator(".pagebtn").count() >= 2, "second page should be created");
   await page.locator(".thumb").first().click();
   await page.getByRole("button", { name: "Create passport / ID photo sheet" }).click();
   assert.ok(await page.locator(".thumb").count() > 1, "photo sheet should create copies");
-
-  // Print action is intercepted: no physical print dialog or printer is invoked.
-  await page.evaluate(() => { window.__qaPrintCalled = false; window.print = () => { window.__qaPrintCalled = true; }; });
-  await page.locator(".compact-toolbar .print-btn").click();
-  assert.equal(await page.evaluate(() => window.__qaPrintCalled), true, "print action should invoke window.print");
 
   // Basic mobile overflow guard.
   await page.setViewportSize({ width: 360, height: 800 });
@@ -167,9 +162,9 @@ try {
     result: "PASS",
     route: response.status(),
     cases: [
-      "route/render", "SVG upload", "canvas placement", "rotate", "crop", "undo",
+      "route/render", "removed document action shortcuts", "SVG upload", "canvas placement", "rotate", "crop",
       "PDF/PNG/JPG exports", "separate-PDF ZIP", "PNG/JPG ZIP", "size-limit path",
-      "add page", "photo sheet", "print dispatch", "mobile overflow", "browser console"
+      "photo sheet", "mobile overflow", "browser console"
     ],
     downloads,
     compressedDownload: compressed,
