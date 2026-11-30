@@ -31,7 +31,7 @@ try {
   assert.equal(response?.status(), 200, "Document Tools route should return HTTP 200");
   await page.getByRole("heading", { name: /Smart AI Editor/i }).waitFor();
   assert.equal(await page.locator(".stage").count(), 1, "editor canvas should render");
-  for (const label of ["＋ Open / Add Page", "▦ Collage (Multiple Images)", "▣ Print", "↶ Undo / Reorder"]) {
+  for (const label of ["＋ Open / Add Page", "▦ Collage (Multiple Images)", "▣ Print", "↶ Undo / Reorder", "Undo"]) {
     assert.equal(await page.getByRole("button", { name: label, exact: true }).count(), 0, label + " should be removed");
   }
 
