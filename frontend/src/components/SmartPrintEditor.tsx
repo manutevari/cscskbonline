@@ -57,6 +57,7 @@ export default function PrintEditorPage() {
   const [clipboardItem, setClipboardItem] = useState<LayoutItem | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editHistory, setEditHistory] = useState<LayoutItem[][]>([]);
+  const [redoHistory, setRedoHistory] = useState<LayoutItem[][]>([]);
   const [cropRect, setCropRect] = useState({ left: "0", top: "0", width: "100", height: "100" });
   const [cropRatio, setCropRatio] = useState("free");
   const [resizeState, setResizeState] = useState<{id:string; handle:string; startX:number; startY:number; startW:number; startH:number; startItemX:number; startItemY:number} | null>(null);
@@ -95,6 +96,10 @@ export default function PrintEditorPage() {
       const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
       if (typing) return;
       const command = event.ctrlKey || event.metaKey;
+      if (command && event.key.toLowerCase() === "z") { event.preventDefault(); if (event.shiftKey) redoEdit(); else undoEdit(); return; }
+      if (command && event.key.toLowerCase() === "y") { event.preventDefault(); redoEdit(); return; }
+      if (command && (event.key === "+" || event.key === "=" || event.key === "-")) { event.preventDefault(); setZoomMode("custom"); setZoomPercent(value => Math.max(40, Math.min(180, value + (event.key === "-" ? -10 : 10)))); return; }
+      if (command && event.key === "0") { event.preventDefault(); setZoomMode("fit-page"); return; }
       // Delete/Backspace removes the selected photo(s), but never while typing in a field.
       if (!command && (event.key === "Delete" || event.key === "Backspace")) {
         const idsToDelete = selectedIds.length ? selectedIds : selected ? [selected.id] : [];
@@ -130,7 +135,7 @@ export default function PrintEditorPage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, clipboardItem, activePage, pageItems]);
+  }, [selected, clipboardItem, activePage, pageItems, editHistory, redoHistory]);
 
   const addImage = async (file: File, pageId = activePage) => {
     if (!file.type.startsWith("image/")) return;
@@ -291,7 +296,7 @@ export default function PrintEditorPage() {
     const n = Number(value); if (!Number.isFinite(n)) return;
     setItems(old => old.map(i => i.id === selected.id ? { ...i, [key]: Math.max(key === "w" || key === "h" ? 12 : 0, n) } : i));
   };
-  const saveEditSnapshot = () => setEditHistory(old => [...old.slice(-19), items.map(item => ({ ...item }))]);
+  const saveEditSnapshot = () => { setEditHistory(old => [...old.slice(-19), items.map(item => ({ ...item }))]); setRedoHistory([]); };
 
   const cropSelected = async () => {
     if (!selected) return;
@@ -393,9 +398,18 @@ export default function PrintEditorPage() {
   const undoEdit = () => {
     const previous = editHistory[editHistory.length - 1];
     if (!previous) return;
+    setRedoHistory(old => [...old, items.map(item => ({ ...item }))]);
     setItems(previous.map(item => ({ ...item })));
     setEditHistory(old => old.slice(0, -1));
     setStatus("पिछला image edit undo कर दिया गया।");
+  };
+  const redoEdit = () => {
+    const next = redoHistory[redoHistory.length - 1];
+    if (!next) return;
+    setEditHistory(old => [...old, items.map(item => ({ ...item }))]);
+    setItems(next.map(item => ({ ...item })));
+    setRedoHistory(old => old.slice(0, -1));
+    setStatus("पिछला edit फिर से लागू कर दिया गया।");
   };
 
   const resetSelected = () => {
