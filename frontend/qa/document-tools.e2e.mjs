@@ -125,6 +125,17 @@ try {
   }
   assert.ok(await page.locator(".thumb").count() > beforeEncryptedPdf, "permissive encrypted PDF should unlock and render into the editor");
 
+  // Restricted PDFs should remain viewable without being added to the editable canvas.
+  const restrictedPdfPath = new URL("./fixtures/encrypted-restricted.pdf", import.meta.url).pathname;
+  await page.locator('input[type="file"]').first().setInputFiles(restrictedPdfPath);
+  await page.getByRole("dialog", { name: "Unlock password-protected PDF" }).waitFor({ timeout: 15000 });
+  await page.locator('input[type="password"]').fill("   ");
+  await page.getByRole("button", { name: "Unlock PDF" }).click();
+  const restrictedPreview = page.getByRole("dialog", { name: "View-only PDF preview" });
+  await restrictedPreview.waitFor({ timeout: 30000 });
+  assert.equal(await restrictedPreview.locator("img").count(), 1, "restricted PDF should render a view-only page preview");
+  await restrictedPreview.getByRole("button", { name: "Close preview" }).click();
+
   // Verify configured compression reports actual output size.
   await page.getByLabel("Max file size").selectOption("100");
   const compressed = await downloadAndAssert("Current page — JPG", ".jpg");
