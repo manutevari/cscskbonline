@@ -112,8 +112,18 @@ try {
     const status = await page.locator(".status").innerText().catch(() => "status unavailable");
     throw new Error("Password dialog closed but import progress was not exposed. Status: " + status);
   });
-  await page.getByText(/image\/PDF page\(s\) layout में जोड़ दिए गए/i).waitFor({ timeout: 30000 });
-  assert.ok(await page.locator(".thumb").count() > beforeEncryptedPdf, "all-whitespace password should unlock and render PDF");
+  try {
+    await page.getByText(/image\/PDF page\(s\) layout में जोड़ दिए गए/i).waitFor({ timeout: 30000 });
+  } catch (error) {
+    const diagnostics = {
+      status: await page.locator(".status").innerText().catch(() => "status unavailable"),
+      previewOpen: await page.getByRole("dialog", { name: "View-only PDF preview" }).count(),
+      thumbnails: await page.locator(".thumb").count(),
+      browserErrors: failures.slice(-20),
+    };
+    throw new Error("Encrypted PDF did not complete import or open a view-only preview: " + JSON.stringify(diagnostics) + "; " + String(error));
+  }
+  assert.ok(await page.locator(".thumb").count() > beforeEncryptedPdf, "permissive encrypted PDF should unlock and render into the editor");
 
   // Verify configured compression reports actual output size.
   await page.getByLabel("Max file size").selectOption("100");
