@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 const output = resolve("qa/fixtures/encrypted-whitespace.pdf");
+const restrictedOutput = resolve("qa/fixtures/encrypted-restricted.pdf");
 const temp = resolve("/tmp/cscskb-password-fixture.pdf");
 const stream = "BT /F1 18 Tf 72 720 Td (CSCSKB PDF password QA fixture) Tj ET";
 const objects = [
@@ -25,4 +26,6 @@ pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xre
 await mkdir(dirname(output), { recursive: true });
 await writeFile(temp, pdf);
 execFileSync("qpdf", ["--encrypt", "   ", "owner-pass", "256", "--", temp, output]);
+execFileSync("qpdf", ["--encrypt", "   ", "owner-pass", "256", "--print=none", "--extract=n", "--", temp, restrictedOutput]);
 console.log("Created encrypted whitespace-password fixture:", output);
+console.log("Created encrypted restricted-permission fixture:", restrictedOutput);
