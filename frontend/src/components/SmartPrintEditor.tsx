@@ -76,6 +76,7 @@ export default function PrintEditorPage() {
   const [dimensionUnit, setDimensionUnit] = useState<"px" | "cm" | "mm">("mm");
   const [passwordPrompt, setPasswordPrompt] = useState<{fileName:string; incorrect:boolean} | null>(null);
   const [pdfPassword, setPdfPassword] = useState("");
+  const [restrictedPdfPreview, setRestrictedPdfPreview] = useState<{fileName:string; pages:string[]; reason:string} | null>(null);
   const passwordResolverRef = useRef<((value: string | null) => void) | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -194,16 +195,29 @@ export default function PrintEditorPage() {
         const permissions = await pdf.getPermissions();
         setStatus(file.name + " — checking PDF permissions…");
         const permissionFlags = pdfjs.PermissionFlag;
-        if (permissions) {
-          const canPrint = permissions.includes(permissionFlags.PRINT);
-          const canCopy = permissions.includes(permissionFlags.COPY);
-          if (!canPrint || !canCopy) {
-            const restricted = [!canPrint ? "printing" : "", !canCopy ? "copying/editing" : ""].filter(Boolean).join(" and ");
-            const reason = file.name + " — PDF permissions restrict " + restricted + ". The file was not added to the editor.";
-            skippedReasons.push(reason);
-            setStatus(reason);
-            continue;
+        const canPrint = !permissions || permissions.includes(permissionFlags.PRINT);
+        const canCopy = !permissions || permissions.includes(permissionFlags.COPY);
+        if (permissions && (!canPrint || !canCopy)) {
+          const restricted = [!canPrint ? "printing" : "", !canCopy ? "copying/editing" : ""].filter(Boolean).join(" and ");
+          const reason = file.name + " — opened in view-only mode because PDF permissions restrict " + restricted + ".";
+          const previewPages: string[] = [];
+          for (let n = 1; n <= pdf.numPages; n++) {
+            setStatus(file.name + " — preparing view-only preview, page " + n + " of " + pdf.numPages + "…");
+            const page = await pdf.getPage(n);
+            const viewport = page.getViewport({ scale: 1.5 });
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            const ctx = canvas.getContext("2d");
+            if (!ctx) throw new Error("PDF preview canvas उपलब्ध नहीं है।");
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            previewPages.push(canvas.toDataURL("image/png"));
+            canvas.width = 0;
+            canvas.height = 0;
           }
+          setRestrictedPdfPreview({ fileName: file.name, pages: previewPages, reason });
+          skippedReasons.push(reason + " Editing, export and print are disabled for this document.");
+          continue;
         }
         const highQualityPrint = !permissions || permissions.includes(permissionFlags.PRINT_HIGH_QUALITY);
         for (let n = 1; n <= pdf.numPages; n++) {
@@ -727,6 +741,18 @@ export default function PrintEditorPage() {
       <button className="btn secondary" onClick={createPhotoSheet} disabled={!selected}>Create passport / ID photo sheet</button>
     </section>
     <p className="status" role="status" aria-live="polite">{busy ? "Files process हो रही हैं… " : ""}{status}</p>
+    {restrictedPdfPreview && <div role="presentation" style={{position:"fixed",inset:0,zIndex:9999,background:"#0b1730dd",display:"grid",placeItems:"center",padding:12}}>
+      <section role="dialog" aria-modal="true" aria-labelledby="restricted-pdf-title" style={{width:"min(100%,900px)",height:"min(94dvh,1000px)",background:"#f4f6fb",borderRadius:12,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+        <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:12,background:"#fff",borderBottom:"1px solid #dce3ef"}}>
+          <div><h2 id="restricted-pdf-title" style={{margin:0,fontSize:17,color:"#172033"}}>View-only PDF preview</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#53645a"}}>{restrictedPdfPreview.fileName}</p></div>
+          <button type="button" className="btn secondary" onClick={()=>setRestrictedPdfPreview(null)}>Close preview</button>
+        </header>
+        <p style={{margin:0,padding:"8px 12px",fontSize:12,color:"#6b4d12",background:"#fff7df"}}>{restrictedPdfPreview.reason} This preview stays in your browser.</p>
+        <div style={{overflow:"auto",padding:12,display:"grid",gap:12,alignContent:"start"}}>
+          {restrictedPdfPreview.pages.map((src,index)=><img key={index} src={src} alt={"PDF page "+(index+1)} style={{display:"block",width:"min(100%,680px)",height:"auto",margin:"0 auto",background:"#fff",boxShadow:"0 2px 12px #17203322"}} />)}
+        </div>
+      </section>
+    </div>}
     {passwordPrompt && <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) cancelPdfPassword(); }} style={{position:"fixed",inset:0,zIndex:10000,background:"#10201899",display:"grid",placeItems:"center",padding:16}}>
       <form role="dialog" aria-modal="true" aria-labelledby="pdf-password-title" onSubmit={submitPdfPassword} style={{width:"min(100%,420px)",background:"white",borderRadius:14,padding:22,boxShadow:"0 18px 60px #0005",display:"grid",gap:12}}>
         <h2 id="pdf-password-title" style={{margin:0,fontSize:21,color:"#17251f"}}>Unlock password-protected PDF</h2>
@@ -739,13 +765,6 @@ export default function PrintEditorPage() {
     <div className="print-pages" aria-hidden="true">{pages.map(page => <section className="print-page" key={"print-"+page.id} style={{padding:`${Number(pageMargins.top)||0}mm ${Number(pageMargins.right)||0}mm ${Number(pageMargins.bottom)||0}mm ${Number(pageMargins.left)||0}mm`,boxSizing:"border-box"}}>{items.filter(item => item.pageId === page.id).map(item => <div className="print-item" key={item.id} style={{left:(item.x/794*100)+"%",top:(item.y/1123*100)+"%",width:(item.w/794*100)+"%",height:(item.h/1123*100)+"%"}}><img src={item.src} alt="" style={{filter:`brightness(${item.brightness ?? 100}%) contrast(${item.contrast ?? 100}%) url(#sharpness-${item.sharpness ?? 0})`}} /></div>)}</section>)}</div>
     <div className="workspace">
       <aside className="side">
-        <h2>▣ Document Actions</h2>
-        
-        <button className="btn secondary" onClick={addPage}>＋ Open / Add Page</button>
-        <button className="btn secondary" onClick={arrangeGrid} disabled={!pageItems.length}>▦ Collage (Multiple Images)</button>
-        <button className="btn secondary" onClick={print} disabled={!items.length || busy}>▣ Print</button>
-        <button className="btn secondary" onClick={undoEdit} disabled={!editHistory.length}>↶ Undo / Reorder</button>
-        <hr />
         <h2>Page setup</h2>
         <label className="field">Page margins
           <select value={marginPreset} onChange={e => {
