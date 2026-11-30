@@ -163,15 +163,27 @@ export default function PrintEditorPage() {
         loadingTask.onPassword = (updatePassword: (password: string) => void, reason: number) => {
           setPdfPassword("");
           setPasswordPrompt({ fileName: file.name, incorrect: reason === 2 });
-          setStatus(file.name + " — password required to unlock this PDF.");
+          setStatus(reason === 2
+            ? file.name + " — password incorrect. Please try again."
+            : file.name + " — enter the password to unlock this PDF.");
           passwordResolverRef.current = (entered: string | null) => {
-            setPasswordPrompt(null); passwordResolverRef.current = null;
-            if (entered === null) { passwordCancelled = true; void loadingTask.destroy(); return; }
+            passwordResolverRef.current = null;
+            setPasswordPrompt(null);
+            if (entered === null) {
+              passwordCancelled = true;
+              setStatus(file.name + " — PDF import cancelled.");
+              void loadingTask.destroy();
+              return;
+            }
+            setStatus(file.name + " — password submitted. Unlocking PDF…");
             updatePassword(entered);
           };
         };
         let pdf: any;
-        try { pdf = await loadingTask.promise; }
+        try {
+          pdf = await loadingTask.promise;
+          setStatus(file.name + " — password accepted. Preparing PDF pages…");
+        }
         catch (pdfError) {
           if (passwordCancelled) {
             skippedReasons.push(file.name + " हटाई गई — password नहीं दिया गया, इसलिए कोई page या खाली column नहीं जोड़ा गया.");
@@ -180,6 +192,7 @@ export default function PrintEditorPage() {
           throw pdfError;
         }
         const permissions = await pdf.getPermissions();
+        setStatus(file.name + " — checking PDF permissions…");
         const permissionFlags = pdfjs.PermissionFlag;
         if (permissions) {
           const canPrint = permissions.includes(permissionFlags.PRINT);
@@ -194,6 +207,7 @@ export default function PrintEditorPage() {
         }
         const highQualityPrint = !permissions || permissions.includes(permissionFlags.PRINT_HIGH_QUALITY);
         for (let n = 1; n <= pdf.numPages; n++) {
+          setStatus(file.name + " — rendering page " + n + " of " + pdf.numPages + "…");
           const page = await pdf.getPage(n), viewport = page.getViewport({ scale: highQualityPrint ? 2.5 : 1.5 });
           const canvas = document.createElement("canvas");
           canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
@@ -214,6 +228,8 @@ export default function PrintEditorPage() {
         setStatus("कोई image/PDF page import नहीं हुआ। File type और PDF contents जाँचें।");
       }
     } catch (error) {
+      setPasswordPrompt(null);
+      passwordResolverRef.current = null;
       const e = error as { name?: string; message?: string; code?: number };
       if (e.name === "PasswordException" || e.code === 1 || e.code === 2) {
         setStatus(e.code === 2
@@ -234,7 +250,15 @@ export default function PrintEditorPage() {
   const submitPdfPassword = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pdfPassword.length === 0) { setStatus("PDF password दर्ज करें।"); return; }
-    passwordResolverRef.current?.(pdfPassword); setPdfPassword("");
+    const resolvePassword = passwordResolverRef.current;
+    if (!resolvePassword) {
+      setPasswordPrompt(null);
+      setPdfPassword("");
+      setStatus("PDF password session expired. Please upload the PDF again.");
+      return;
+    }
+    resolvePassword(pdfPassword);
+    setPdfPassword("");
   };
   const cancelPdfPassword = () => { passwordResolverRef.current?.(null); setPdfPassword(""); };
 
@@ -702,7 +726,7 @@ export default function PrintEditorPage() {
       <label className="field">Photo height (mm)<input type="number" min="20" max="120" step="0.1" value={photoHeightMm} onChange={e => setPhotoHeightMm(e.target.value)} /></label>
       <button className="btn secondary" onClick={createPhotoSheet} disabled={!selected}>Create passport / ID photo sheet</button>
     </section>
-    <p className="status" role="status" aria-live="polite">{busy ? "Files process हो रही हैं…" : status}</p>
+    <p className="status" role="status" aria-live="polite">{busy ? "Files process हो रही हैं… " : ""}{status}</p>
     {passwordPrompt && <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) cancelPdfPassword(); }} style={{position:"fixed",inset:0,zIndex:10000,background:"#10201899",display:"grid",placeItems:"center",padding:16}}>
       <form role="dialog" aria-modal="true" aria-labelledby="pdf-password-title" onSubmit={submitPdfPassword} style={{width:"min(100%,420px)",background:"white",borderRadius:14,padding:22,boxShadow:"0 18px 60px #0005",display:"grid",gap:12}}>
         <h2 id="pdf-password-title" style={{margin:0,fontSize:21,color:"#17251f"}}>Unlock password-protected PDF</h2>
