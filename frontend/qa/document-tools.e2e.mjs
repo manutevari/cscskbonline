@@ -103,6 +103,15 @@ try {
   await page.getByRole("alert").getByText("Password incorrect. Please try again.").waitFor({ timeout: 15000 });
   await page.locator('input[type="password"]').fill("   ");
   await page.getByRole("button", { name: "Unlock PDF" }).click();
+  // The password dialog must hand control back to the pending import and expose
+  // a meaningful progress state instead of appearing to do nothing.
+  await page.waitForFunction(() => {
+    const status = document.querySelector(".status")?.textContent || "";
+    return /password submitted|password accepted|checking PDF permissions|rendering page/i.test(status);
+  }, { timeout: 10000 }).catch(async () => {
+    const status = await page.locator(".status").innerText().catch(() => "status unavailable");
+    throw new Error("Password dialog closed but import progress was not exposed. Status: " + status);
+  });
   await page.getByText(/image\/PDF page\(s\) layout में जोड़ दिए गए/i).waitFor({ timeout: 30000 });
   assert.ok(await page.locator(".thumb").count() > beforeEncryptedPdf, "all-whitespace password should unlock and render PDF");
 
