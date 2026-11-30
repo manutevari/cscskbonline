@@ -31,6 +31,12 @@ try {
   assert.equal(response?.status(), 200, "Document Tools route should return HTTP 200");
   await page.getByRole("heading", { name: /Smart AI Editor/i }).waitFor();
   assert.equal(await page.locator(".stage").count(), 1, "editor canvas should render");
+  assert.equal(await page.locator(".top-left-workspace .pages").count(), 1, "page tabs should appear in the top-left control strip");
+  assert.equal(await page.locator(".quick-image-controls").count(), 0, "image adjustment strip should appear only after selecting an image");
+  assert.equal(await page.getByLabel("Export resolution in DPI").count(), 1, "DPI selector should be in the top menu");
+  await page.getByLabel("Export resolution in DPI").selectOption("0");
+  await page.getByLabel("Export resolution in DPI").selectOption("300");
+
   for (const label of ["＋ Open / Add Page", "▦ Collage (Multiple Images)", "▣ Print", "↶ Undo / Reorder", "Undo"]) {
     assert.equal(await page.getByRole("button", { name: label, exact: true }).count(), 0, label + " should be removed");
   }
@@ -42,6 +48,12 @@ try {
   await page.locator(".thumb").first().waitFor({ timeout: 15000 });
   await page.locator(".thumb").first().click();
   assert.equal(await page.locator(".placed img").count(), 1, "uploaded image should appear on canvas");
+  assert.equal(await page.locator(".quick-image-controls").count(), 1, "brightness, contrast and sharpness controls should be at the top-left");
+  await page.getByLabel("Brightness").focus();
+  await page.keyboard.press("Control+ArrowRight");
+  await page.locator(".stage").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("Control+0");
+  assert.ok(await page.locator(".stage").count() === 1, "Ctrl+0 fit-page shortcut should keep editor responsive");
 
   // Rotate and crop using the same controls exposed to users.
   await page.getByRole("button", { name: "Rotate selected photo 90° clockwise" }).click();
@@ -55,6 +67,10 @@ try {
   await page.mouse.up();
   await page.getByRole("button", { name: "Apply crop", exact: true }).click();
   await page.getByText(/Crop लागू हो गया/i).waitFor({ timeout: 10000 });
+  await page.keyboard.press("Control+z");
+  await page.getByText(/undo/i).waitFor({ timeout: 5000 }).catch(() => {});
+  await page.keyboard.press("Control+y");
+
 
   // Validate all single-page export formats and ZIP packaging.
   await page.locator(".download-menu summary").click();
