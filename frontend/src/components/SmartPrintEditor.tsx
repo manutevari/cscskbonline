@@ -197,14 +197,26 @@ export default function PrintEditorPage() {
           }
           throw pdfError;
         }
-        const permissions = await pdf.getPermissions();
         setStatus(file.name + " — checking PDF permissions…");
+        let permissions: unknown = null;
+        let permissionReadError: string | null = null;
+        try {
+          permissions = await pdf.getPermissions();
+        } catch (permissionError) {
+          permissionReadError = permissionError instanceof Error ? permissionError.message : String(permissionError);
+        }
         const permissionFlags = pdfjs.PermissionFlag;
-        const canPrint = !permissions || permissions.includes(permissionFlags.PRINT);
-        const canCopy = !permissions || permissions.includes(permissionFlags.COPY);
-        if (permissions && (!canPrint || !canCopy)) {
-          const restricted = [!canPrint ? "printing" : "", !canCopy ? "copying/editing" : ""].filter(Boolean).join(" and ");
-          const reason = file.name + " — opened in view-only mode because PDF permissions restrict " + restricted + ".";
+        // PDF.js normally returns PermissionFlag[] or null. Treat any unexpected
+        // shape (or a failed permission read) as restricted, never as unrestricted.
+        const permissionMetadataUnknown = permissionReadError !== null || (permissions !== null && !Array.isArray(permissions));
+        const permissionList: number[] | null = permissionMetadataUnknown ? [] : Array.isArray(permissions) ? permissions : null;
+        const canPrint = !permissionMetadataUnknown && (!permissionList || permissionList.includes(permissionFlags.PRINT));
+        const canCopy = !permissionMetadataUnknown && (!permissionList || permissionList.includes(permissionFlags.COPY));
+        if (permissionMetadataUnknown || (permissionList && (!canPrint || !canCopy))) {
+          const restricted = permissionMetadataUnknown
+            ? "permission metadata could not be verified"
+            : [!canPrint ? "printing" : "", !canCopy ? "copying/editing" : ""].filter(Boolean).join(" and ");
+          const reason = file.name + " — opened in view-only mode because " + restricted + (permissionReadError ? " (" + permissionReadError + ")." : ".");
           const previewPages: string[] = [];
           for (let n = 1; n <= pdf.numPages; n++) {
             setStatus(file.name + " — preparing view-only preview, page " + n + " of " + pdf.numPages + "…");
@@ -224,7 +236,7 @@ export default function PrintEditorPage() {
           skippedReasons.push(reason + " Editing, export and print are disabled for this document.");
           continue;
         }
-        const highQualityPrint = !permissions || permissions.includes(permissionFlags.PRINT_HIGH_QUALITY);
+        const highQualityPrint = !permissionList || permissionList.includes(permissionFlags.PRINT_HIGH_QUALITY);
         for (let n = 1; n <= pdf.numPages; n++) {
           setStatus(file.name + " — rendering page " + n + " of " + pdf.numPages + "…");
           const page = await pdf.getPage(n), viewport = page.getViewport({ scale: highQualityPrint ? 2.5 : 1.5 });
