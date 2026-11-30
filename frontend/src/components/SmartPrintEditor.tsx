@@ -809,7 +809,6 @@ export default function PrintEditorPage() {
             <label className="field">Contrast: {selected.contrast ?? 100}%<input type="range" min="50" max="150" value={selected.contrast ?? 100} onChange={e=>updateImageFilter("contrast",Number(e.target.value))}/></label>
             <label className="field">Sharpness: {selected.sharpness ?? 0}<input type="range" min="0" max="5" value={selected.sharpness ?? 0} onChange={e=>updateImageFilter("sharpness",Number(e.target.value))}/></label>
             <div className="edit-grid">
-              <button className="btn secondary" onClick={undoEdit} disabled={!editHistory.length}>Undo</button>
               <button className="btn secondary" onClick={resetSelected}>Reset image</button>
             </div>
             <p className="small">Crop values are percentages of the original image. Brightness, contrast and sharpness filters are applied to the preview and print output.</p>
