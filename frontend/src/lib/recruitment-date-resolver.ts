@@ -85,7 +85,13 @@ export function scoreDateEvidence(item: DateEvidence): number {
 }
 
 function removeSuperseded(items: DateEvidence[]): DateEvidence[] {
-  const supersededIds = new Set(items.flatMap((item) => item.supersedes ?? []));
+  // Only an applicable official notice/corrigendum/calendar may supersede
+  // earlier evidence. A secondary link must never erase official evidence.
+  const supersededIds = new Set(
+    items
+      .filter((item) => isOfficialEvidence(item) && item.applicableToRecruitment)
+      .flatMap((item) => item.supersedes ?? []),
+  );
   return items.filter((item) => !supersededIds.has(item.evidenceId));
 }
 
