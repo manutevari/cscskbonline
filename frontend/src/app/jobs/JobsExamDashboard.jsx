@@ -51,6 +51,9 @@ export default function JobsExamDashboard(){
  const [feed,setFeed]=useState(null);
  const [feedState,setFeedState]=useState("loading");
  const [feedError,setFeedError]=useState("");
+ const [discovery,setDiscovery]=useState(null);
+ const [discoveryState,setDiscoveryState]=useState("idle");
+ const [discoveryError,setDiscoveryError]=useState("");
  useEffect(()=>{
    let active=true;
    const tick=()=>setClock(new Date());
@@ -86,6 +89,29 @@ export default function JobsExamDashboard(){
      <span className="pill">{feedState==="ready"?"Scan response received":feedState==="error"?"Scan unavailable":"Checking sources…"}</span>
    </div>
    {feedError&&<div style={{fontSize:12,color:"#a33",marginTop:8}}>{feedError}</div>}
+   <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",marginTop:12}}>
+     <button type="button" onClick={async()=>{setDiscoveryState("loading");setDiscoveryError("");try{const response=await fetch("/api/recruitment/discover",{method:"POST",cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Discovery request failed");setDiscovery(data);setDiscoveryState("ready");}catch(error){setDiscoveryError(error.message||"Discovery unavailable");setDiscoveryState("error");}}} disabled={discoveryState==="loading"} style={{border:0,borderRadius:8,padding:"9px 13px",background:discoveryState==="loading"?"#94a3b8":"#155e75",color:"white",fontWeight:800,cursor:discoveryState==="loading"?"wait":"pointer"}}>
+       {discoveryState==="loading"?"Searching official notices…":"Discover latest notices (Tavily)"}
+     </button>
+     <span style={{fontSize:11,color:"#5c6f87"}}>Searches allowlisted official domains; results remain drafts until verified.</span>
+   </div>
+   {discoveryError&&<div style={{fontSize:12,color:"#a33",marginTop:8}}>{discoveryError}. Configure TAVILY_API_KEY in Vercel Preview to enable discovery.</div>}
+   {discovery?.drafts?.length>0&&<div style={{marginTop:14}}>
+     <strong style={{fontSize:13,color:"#183c69"}}>Discovered notice drafts ({discovery.drafts.length})</strong>
+     <div style={{display:"grid",gap:9,marginTop:9}}>
+       {discovery.drafts.map(draft=><div key={draft.id} style={{background:"white",border:"1px solid #d7e5f8",borderRadius:9,padding:11}}>
+         <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><strong style={{fontSize:12,color:"#183c69"}}>{draft.title}</strong><span className="pill">{draft.status}</span></div>
+         <div style={{fontSize:11,color:"#64748b",marginTop:5}}>{draft.board} · {draft.category} · {draft.kind}</div>
+         <div style={{display:"flex",gap:12,flexWrap:"wrap",fontSize:11,color:"#33465f",marginTop:8}}>
+           <span>Form start: {draft.formStartDate||"Not found"}</span><span>Last date: {draft.lastDate||"Not found"}</span><span>Correction: {draft.correctionDate||"Not found"}</span><span>Exam: {draft.examDate||"Not found"}</span><span>Admit card: {draft.admitCardDate||"Not found"}</span><span>Result: {draft.resultDate||"Not found"}</span>
+         </div>
+         <a href={draft.url} target="_blank" rel="noopener noreferrer" style={{display:"inline-block",fontSize:11,color:"#1452a1",marginTop:8}}>Open official source ↗</a>
+         {draft.sourceText&&<p style={{fontSize:11,color:"#64748b",lineHeight:1.45,margin:"7px 0 0"}}>{draft.sourceText}</p>}
+       </div>)}
+     </div>
+     <div style={{fontSize:11,color:"#738298",marginTop:8}}>{discovery.disclaimer}</div>
+   </div>}
+   {discovery&&discovery.drafts?.length===0&&<div style={{fontSize:12,color:"#64748b",marginTop:8}}>No official-domain notice candidates returned in this scan.</div>}
    {feed?.sources?.length>0&&<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}>{feed.sources.map(source=><span key={source.name} className="pill">{source.name}: {source.status==="ok"?"Reachable":"Unavailable"} · {source.noticeCount} links</span>)}</div>}
    {feed?.notices?.length>0&&<div style={{marginTop:12}}><strong style={{fontSize:12,color:"#183c69"}}>Links found on official portals ({feed.notices.length})</strong><div style={{display:"grid",gap:6,marginTop:8}}>{feed.notices.slice(0,8).map(notice=><a key={notice.id} href={notice.url} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"#1452a1",textDecoration:"none"}}>{notice.board}: {notice.title} ↗</a>)}</div></div>}
    <div style={{fontSize:11,color:"#738298",marginTop:10}}>{feed?.disclaimer||"Automated link scan is not a verified vacancy database. Confirm dates, eligibility and status in the official notice."}</div>
