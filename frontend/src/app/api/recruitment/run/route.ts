@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateMarketingActor, unauthorized } from "@/lib/marketing-auth";
 import { runRecruitmentGraph } from "@/lib/recruitment-langgraph";
+import { hasTavilyApiKey } from "@/lib/tavily-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const maxDuration = 300;
 export async function POST(request: NextRequest) {
   const actor = authenticateMarketingActor(request);
   if (!actor || actor.role !== "owner_admin") return unauthorized();
-  if (!process.env.TAVILY_API_KEY && !process.env.tavily_key) {
+  if (!hasTavilyApiKey()) {
     return NextResponse.json({ error: "Tavily API key is not configured.", setupRequired: true }, { status: 503 });
   }
   try {
