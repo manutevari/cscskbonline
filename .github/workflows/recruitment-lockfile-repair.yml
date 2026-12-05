@@ -1,0 +1,43 @@
+name: Repair recruitment feature lockfile
+
+on:
+  push:
+    branches:
+      - feat/recruitment-field-evidence-resolver
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile-and-build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Regenerate npm lockfile
+        run: npm install --package-lock-only
+      - name: Verify clean locked installation
+        run: npm ci
+      - name: Verify production build
+        run: npm run build
+      - name: Commit synchronized lockfile
+        working-directory: .
+        run: |
+          if git diff --quiet -- frontend/package-lock.json; then
+            echo "Lockfile already synchronized."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/package-lock.json
+          git commit -m "chore(recruitment): sync LangGraph lockfile [skip ci]"
+          git push
