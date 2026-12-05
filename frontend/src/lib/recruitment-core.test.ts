@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import {
   resolveRecruitmentIdentity,
   type RecruitmentIdentity,
-} from "./recruitment-identity-resolver.ts";
+} from "./recruitment-identity-resolver";
 import {
   isUrlAllowedBySource,
   isRedirectAllowed,
   validateSourceRegistryEntry,
   type SourceRegistryEntry,
-} from "./recruitment-source-registry.ts";
+} from "./recruitment-source-registry";
 
 const empty: RecruitmentIdentity[] = [];
 const aliases = [
