@@ -2,6 +2,7 @@ import { Annotation, Send, StateGraph, START, END } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
 import { RECRUITMENT_ENGINES, type RecruitmentEngine } from "@/lib/recruitment-engines";
 import { chunkNotice, type NoticeChunk } from "@/lib/recruitment-rag";
+import { getTavilyApiKey } from "@/lib/tavily-config";
 
 export type NoticeEvidence = {
   engineKey: string; examName: string; title: string; url: string; domain: string;
@@ -47,7 +48,7 @@ function allowed(url: string, domains: string[]) {
   catch { return false; }
 }
 async function tavily(path: string, body: Record<string, unknown>) {
-  const key = process.env.TAVILY_API_KEY || process.env.tavily_key;
+  const key = getTavilyApiKey();
   if (!key) throw new Error("Tavily API key is not configured.");
   const response = await fetch("https://api.tavily.com/" + path, {
     method: "POST", headers: { "Content-Type": "application/json" },

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getTavilyApiKey } from "@/lib/tavily-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -99,7 +100,7 @@ function noticeKind(title: string): string {
 let lastRequestAt = 0;
 
 export async function POST() {
-  const apiKey = process.env.TAVILY_API_KEY || process.env.tavily_key;
+  const apiKey = getTavilyApiKey();
   if (!apiKey) {
     return NextResponse.json({ error: "Tavily API key is not configured for this deployment.", setupRequired: true }, { status: 503 });
   }
