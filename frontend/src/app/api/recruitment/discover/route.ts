@@ -27,7 +27,7 @@ type ExtractedDates = {
   resultDate: string | null;
 };
 
-const DATE_PATTERN = "(?:\\\\d{1,2}[./-]\\\\d{1,2}[./-]\\\\d{2,4}|\\\\d{1,2}\\\\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\\\s+\\\\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\\\s+\\\\d{1,2},?\\\\s+\\\\d{4})";
+const DATE_PATTERN = "(?:\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}|\\d{1,2}\\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+\\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+\\d{1,2},?\\s+\\d{4})";
 
 function isOfficialUrl(value: string): boolean {
   try {
@@ -38,52 +38,52 @@ function isOfficialUrl(value: string): boolean {
 
 function findLabeledDate(text: string, labels: string[]): string | null {
   for (const label of labels) {
-    const expression = new RegExp(label + "[^.\\\\n]{0,160}?(" + DATE_PATTERN + ")(?!\\\\d)", "i");
+    const expression = new RegExp(label + "[^.\\n]{0,160}?(" + DATE_PATTERN + ")(?!\\d)", "i");
     const match = text.match(expression);
-    if (match?.[1]) return match[1].replace(/\\\\s+/g, " ").trim();
+    if (match?.[1]) return match[1].replace(/\\s+/g, " ").trim();
   }
   return null;
 }
 
 function extractDates(text: string): ExtractedDates {
-  const normalized = text.replace(/\\r/g, " ").replace(/[ \\t]+/g, " ");
+  const normalized = text.replace(/\r/g, " ").replace(/[ \t]+/g, " ");
   return {
     formStartDate: findLabeledDate(normalized, [
-      "application\\\\s+(?:process\\\\s+)?start(?:s|ing)?\\\\s+date",
-      "online\\\\s+application\\\\s+(?:starts|start|begin)",
-      "registration\\\\s+(?:starts|start|begin)",
-      "आवेदन\\\\s*(?:प्रारम्भ|प्रारंभ|शुरू)\\\\s*(?:होने\\\\s*की\\\\s*तिथि)?",
-      "ऑनलाइन\\\\s*आवेदन\\\\s*(?:प्रारम्भ|प्रारंभ)"
+      "application\\s+(?:process\\s+)?start(?:s|ing)?\\s+date",
+      "online\\s+application\\s+(?:starts|start|begin)",
+      "registration\\s+(?:starts|start|begin)",
+      "आवेदन\\s*(?:प्रारम्भ|प्रारंभ|शुरू)\\s*(?:होने\\s*की\\s*तिथि)?",
+      "ऑनलाइन\\s*आवेदन\\s*(?:प्रारम्भ|प्रारंभ)"
     ]),
     lastDate: findLabeledDate(normalized, [
-      "last\\\\s+date\\\\s+(?:for\\\\s+)?(?:submission|application|registration)",
-      "last\\\\s+date\\\\s+to\\\\s+apply",
-      "closing\\\\s+date",
-      "आवेदन\\\\s*(?:करने\\\\s*की\\\\s*)?अंतिम\\\\s*तिथि",
-      "अंतिम\\\\s*तिथि"
+      "last\\s+date\\s+(?:for\\s+)?(?:submission|application|registration)",
+      "last\\s+date\\s+to\\s+apply",
+      "closing\\s+date",
+      "आवेदन\\s*(?:करने\\s*की\\s*)?अंतिम\\s*तिथि",
+      "अंतिम\\s*तिथि"
     ]),
     correctionDate: findLabeledDate(normalized, [
-      "correction\\\\s+(?:window|date|period|facility)",
-      "edit\\\\s+window",
-      "application\\\\s+correction",
-      "संशोधन\\\\s*(?:की\\\\s*)?(?:अंतिम\\\\s*)?तिथि",
-      "सुधार\\\\s*(?:की\\\\s*)?अंतिम\\\\s*तिथि"
+      "correction\\s+(?:window|date|period|facility)",
+      "edit\\s+window",
+      "application\\s+correction",
+      "संशोधन\\s*(?:की\\s*)?(?:अंतिम\\s*)?तिथि",
+      "सुधार\\s*(?:की\\s*)?अंतिम\\s*तिथि"
     ]),
     examDate: findLabeledDate(normalized, [
-      "date\\\\s+of\\\\s+examination",
-      "exam(?:ination)?\\\\s+date",
-      "written\\\\s+exam(?:ination)?",
-      "परीक्षा\\\\s*(?:की\\\\s*)?तिथि",
-      "लिखित\\\\s*परीक्षा"
+      "date\\s+of\\s+examination",
+      "exam(?:ination)?\\s+date",
+      "written\\s+exam(?:ination)?",
+      "परीक्षा\\s*(?:की\\s*)?तिथि",
+      "लिखित\\s*परीक्षा"
     ]),
     admitCardDate: findLabeledDate(normalized, [
-      "admit\\\\s+card\\\\s+(?:date|will\\\\s+be\\\\s+available|release)",
-      "hall\\\\s+ticket\\\\s+(?:date|release)",
-      "प्रवेश\\\\s*पत्र\\\\s*(?:जारी\\\\s*होने\\\\s*की\\\\s*)?तिथि"
+      "admit\\s+card\\s+(?:date|will\\s+be\\s+available|release)",
+      "hall\\s+ticket\\s+(?:date|release)",
+      "प्रवेश\\s*पत्र\\s*(?:जारी\\s*होने\\s*की\\s*)?तिथि"
     ]),
     resultDate: findLabeledDate(normalized, [
-      "result\\\\s+(?:date|will\\\\s+be\\\\s+declared|declaration)",
-      "परिणाम\\\\s*(?:घोषित\\\\s*होने\\\\s*की\\\\s*)?तिथि"
+      "result\\s+(?:date|will\\s+be\\s+declared|declaration)",
+      "परिणाम\\s*(?:घोषित\\s*होने\\s*की\\s*)?तिथि"
     ])
   };
 }
