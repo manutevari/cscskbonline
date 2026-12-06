@@ -55,12 +55,6 @@ export async function POST(request: NextRequest) {
     if (!record || !official(record.source_url)) return NextResponse.json({ error: "Discovery record not found or source is not on the official-domain allowlist." }, { status: 404 });
     if (evidenceUrl !== record.source_url) return NextResponse.json({ error: "Evidence URL must exactly match the discovery record source URL." }, { status: 400 });
     const candidateDates = { ...(record.candidate_dates || {}), ...fields };
-    const update = await fetch(`${root}/recruitment_documents?id=eq.${encodeURIComponent(documentId)}`, {
-      method: "PATCH", headers,
-      body: JSON.stringify({ candidate_dates: candidateDates, verification_status: "verified", verified_at: new Date().toISOString(), verified_by: actor.id, updated_at: new Date().toISOString() }),
-      cache: "no-store"
-    });
-    if (!update.ok) throw new Error("Could not update the verified recruitment record.");
     const evidenceUpdate = await fetch(`${root}/recruitment_evidence?document_id=eq.${encodeURIComponent(documentId)}&source_url=eq.${encodeURIComponent(record.source_url)}`, {
       method: "PATCH", headers,
       body: JSON.stringify({ evidence_status: "officially_confirmed", metadata: { reviewedBy: actor.id, reviewEvidenceUrl: evidenceUrl, reviewedAt: new Date().toISOString() } }),
@@ -68,7 +62,20 @@ export async function POST(request: NextRequest) {
     });
     if (!evidenceUpdate.ok) throw new Error("Could not update the matching official evidence record.");
     const evidenceRows = await evidenceUpdate.json();
-    if (!Array.isArray(evidenceRows) || evidenceRows.length === 0) throw new Error("No matching evidence record exists; the discovery record was not marked verified.");
+    if (!Array.isArray(evidenceRows) || evidenceRows.length === 0) throw new Error("No matching evidence record exists; the discovery record remains pending review.");
+    const update = await fetch(`${root}/recruitment_documents?id=eq.${encodeURIComponent(documentId)}`, {
+      method: "PATCH", headers,
+      body: JSON.stringify({ candidate_dates: candidateDates, verification_status: "verified", verified_at: new Date().toISOString(), verified_by: actor.id, updated_at: new Date().toISOString() }),
+      cache: "no-store"
+    });
+    if (!update.ok) {
+      await fetch(`${root}/recruitment_evidence?document_id=eq.${encodeURIComponent(documentId)}&source_url=eq.${encodeURIComponent(record.source_url)}`, {
+        method: "PATCH", headers,
+        body: JSON.stringify({ evidence_status: "pending_review", metadata: { reviewRollbackAt: new Date().toISOString(), reviewRollbackReason: "document_update_failed" } }),
+        cache: "no-store"
+      });
+      throw new Error("Could not update the verified recruitment record; evidence was returned to pending review.");
+    }
     return NextResponse.json({
       verified: true, exam: record.organization, fields, evidenceUrl,
       message: "Verified dates are now eligible for the public Exam Register feed."
