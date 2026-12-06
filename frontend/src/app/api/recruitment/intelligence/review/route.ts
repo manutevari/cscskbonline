@@ -53,6 +53,7 @@ export async function POST(request: NextRequest) {
     const found = await lookup.json();
     const record = Array.isArray(found) ? found[0] : null;
     if (!record || !official(record.source_url)) return NextResponse.json({ error: "Discovery record not found or source is not on the official-domain allowlist." }, { status: 404 });
+    if (evidenceUrl !== record.source_url) return NextResponse.json({ error: "Evidence URL must exactly match the discovery record source URL." }, { status: 400 });
     const candidateDates = { ...(record.candidate_dates || {}), ...fields };
     const update = await fetch(`${root}/recruitment_documents?id=eq.${encodeURIComponent(documentId)}`, {
       method: "PATCH", headers,
@@ -60,11 +61,14 @@ export async function POST(request: NextRequest) {
       cache: "no-store"
     });
     if (!update.ok) throw new Error("Could not update the verified recruitment record.");
-    await fetch(`${root}/recruitment_evidence?document_id=eq.${encodeURIComponent(documentId)}&source_url=eq.${encodeURIComponent(record.source_url)}`, {
+    const evidenceUpdate = await fetch(`${root}/recruitment_evidence?document_id=eq.${encodeURIComponent(documentId)}&source_url=eq.${encodeURIComponent(record.source_url)}`, {
       method: "PATCH", headers,
       body: JSON.stringify({ evidence_status: "officially_confirmed", metadata: { reviewedBy: actor.id, reviewEvidenceUrl: evidenceUrl, reviewedAt: new Date().toISOString() } }),
       cache: "no-store"
     });
+    if (!evidenceUpdate.ok) throw new Error("Could not update the matching official evidence record.");
+    const evidenceRows = await evidenceUpdate.json();
+    if (!Array.isArray(evidenceRows) || evidenceRows.length === 0) throw new Error("No matching evidence record exists; the discovery record was not marked verified.");
     return NextResponse.json({
       verified: true, exam: record.organization, fields, evidenceUrl,
       message: "Verified dates are now eligible for the public Exam Register feed."
