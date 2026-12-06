@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateMarketingActor, unauthorized } from "@/lib/marketing-auth";
 import { runRecruitmentGraph } from "@/lib/recruitment-langgraph";
+import { persistRecruitmentRun } from "@/lib/recruitment-persistence";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,6 +15,14 @@ export async function POST(request: NextRequest) {
   }
   try {
     const result = await runRecruitmentGraph();
+    let persistence: unknown = { saved: 0, skipped: true, reason: "Database persistence is not configured." };
+    if (result.pendingReview.length && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        persistence = await persistRecruitmentRun(result.pendingReview);
+      } catch (error) {
+        persistence = { saved: 0, skipped: true, reason: error instanceof Error ? error.message : "Persistence failed." };
+      }
+    }
     return NextResponse.json({
       runId: result.runId,
       completedAt: result.completedAt,
@@ -22,8 +31,8 @@ export async function POST(request: NextRequest) {
       pendingReviewCount: result.pendingReview.length,
       errors: result.errors,
       notices: result.pendingReview.map(({ text, chunks, ...notice }) => notice),
-      persistence: "disabled_until_supabase_schema_and_credentials_are_verified",
-      message: "Discovery results are pending human verification. No public register rows were changed.",
+      persistence,
+      message: "Discovery results are pending human verification. No public Exam Register dates are changed automatically.",
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Recruitment workflow failed." }, { status: 502 });
