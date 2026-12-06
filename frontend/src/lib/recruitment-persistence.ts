@@ -67,6 +67,10 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
+      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash&limit=1", "GET");
+      const existing = Array.isArray(existingRows) ? existingRows[0] : null;
+      const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
+      const nextVerificationStatus = unchangedVerified ? "verified" : "pending_review";
       const candidateDates = Object.fromEntries([
         ["start", extracted.formStartDate], ["last", extracted.lastDate],
         ["correction", extracted.correctionDate], ["examDate", extracted.examDate],
@@ -82,7 +86,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
           state: notice.engineKey.includes("up") || notice.engineKey.includes("super-tet") ? "Uttar Pradesh" : null,
           category: notice.engineKey.includes("teacher") || notice.engineKey.includes("ctet") || notice.engineKey.includes("tet") ? "Teaching" : null,
           candidate_dates: candidateDates, raw_text: fullText.slice(0, 60000),
-          content_hash: contentHash, verification_status: "pending_review",
+          content_hash: contentHash, verification_status: nextVerificationStatus,
           last_seen_at: notice.retrievedAt, updated_at: new Date().toISOString(),
         },
         "resolution=merge-duplicates,return=representation"
@@ -104,12 +108,12 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         source_title: notice.title, source_type: "official_primary",
         evidence_status: "pending_review", excerpt: fullText.slice(0,1800),
         retrieved_at: notice.retrievedAt, content_hash: contentHash,
-        metadata: { engineKey: notice.engineKey, sourceScore: notice.sourceScore, candidateDates }
+        metadata: { engineKey: notice.engineKey, sourceScore: notice.sourceScore, candidateDates, signals: notice.signals || [] }
       },"return=minimal");
       const eventFingerprint = sha(`discovery|${documentId}|${contentHash}`);
       const events = await rest("recruitment_events?on_conflict=fingerprint","POST",{
         document_id: documentId, event_type: "new_discovery", fingerprint: eventFingerprint,
-        new_data: { title: notice.title, sourceUrl: notice.url, candidateDates },
+        new_data: { title: notice.title, sourceUrl: notice.url, candidateDates, signals: notice.signals || [] },
         evidence_status: "pending_review"
       },"resolution=ignore-duplicates,return=representation");
       const eventId = Array.isArray(events) ? events[0]?.id : events?.id;
