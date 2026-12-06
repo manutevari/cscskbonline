@@ -31,7 +31,6 @@ class RecruitmentCandidate(StrictModel):
     recruitment_id: str = Field(min_length=3, max_length=128)
     authority: str = Field(min_length=2, max_length=160)
     source_url: HttpUrl
-    official_domains: list[str] = Field(min_length=1, max_length=30)
     document_text: str = Field(min_length=20, max_length=250_000)
     retrieved_at: datetime
     corroborating_urls: list[HttpUrl] = Field(default_factory=list, max_length=20)
