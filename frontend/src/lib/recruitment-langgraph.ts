@@ -6,7 +6,7 @@ import { chunkNotice, type NoticeChunk } from "@/lib/recruitment-rag";
 export type NoticeEvidence = {
   engineKey: string; examName: string; title: string; url: string; domain: string;
   text: string; chunks: NoticeChunk[]; retrievedAt: string; dates: Record<string, string | null>;
-  status: "discovery_lead" | "pending_review"; sourceScore: number | null;
+  status: "discovery_lead" | "pending_review"; sourceScore: number | null; signals?: string[];
 };
 type EngineResult = { engineKey: string; notices: NoticeEvidence[]; error?: string };
 type RecruitmentState = {
@@ -46,50 +46,84 @@ function allowed(url: string, domains: string[]) {
   try { const host = new URL(url).hostname.toLowerCase(); return domains.some(d => host === d || host.endsWith("." + d)); }
   catch { return false; }
 }
-async function tavily(path: string, body: Record<string, unknown>) {
-  const key = process.env.TAVILY_API_KEY || process.env.tavily_key;
-  if (!key) throw new Error("Tavily API key is not configured.");
-  const response = await fetch("https://api.tavily.com/" + path, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...body, api_key: key }), cache: "no-store",
-    signal: AbortSignal.timeout(path === "extract" ? 35_000 : 25_000),
+const NOTICE_TERMS = /(recruit|advert|notification|notice|exam|answer.?key|objection|result|admit.?card|application|super.?tet|assistant.?teacher|भर्ती|विज्ञप्ति|परीक्षा|उत्तर.?कुंजी|आपत्ति|परिणाम)/i;
+const SIGNALS = [
+  ["answer_key", /answer\\s*key|उत्तर\\s*कुंजी/i],
+  ["objection_window", /objection|challenge\\s*window|प्रश्न.*आपत्ति|आपत्ति.*तिथि/i],
+  ["result", /result|परिणाम/i],
+  ["admit_card", /admit\\s*card|hall\\s*ticket|प्रवेश\\s*पत्र/i],
+  ["application", /application|registration|आवेदन/i],
+  ["exam_schedule", /exam(ination)?\\s*(date|schedule)|परीक्षा\\s*(तिथि|कार्यक्रम)/i],
+];
+function classifySignals(text: string): string[] {
+  return SIGNALS.filter(([,pattern]) => (pattern as RegExp).test(text)).map(([name]) => name as string);
+}
+function extractLinks(html: string, baseUrl: string): string[] {
+  const links: string[] = [];
+  const regex = /href\\s*=\\s*["']([^"'#]+)["']/gi;
+  for (const match of html.matchAll(regex)) {
+    try {
+      const url = new URL(match[1], baseUrl);
+      if (url.protocol === "https:" && NOTICE_TERMS.test(url.href) && /\\.(pdf|html?|aspx?)(?:[?#]|$)/i.test(url.href)) links.push(url.href);
+    } catch { /* Ignore malformed hrefs. */ }
+  }
+  return [...new Set(links)];
+}
+async function fetchOfficial(url: string): Promise<{text:string; links:string[]}> {
+  const response = await fetch(url, {
+    headers: { "User-Agent": "CSCSKB-Official-Notice-Monitor/1.0 (+https://www.cscskb.online)", Accept: "text/html,application/pdf,application/xml,text/xml,*/*" },
+    cache: "no-store", redirect: "follow", signal: AbortSignal.timeout(12000),
   });
-  if (!response.ok) throw new Error("Tavily " + path + " returned HTTP " + response.status);
-  return response.json();
+  if (!response.ok) throw new Error("Official source returned HTTP " + response.status);
+  const finalUrl = response.url || url;
+  if (!allowed(finalUrl, new URL(url).hostname.split(".").slice(-2).join(".")) && new URL(finalUrl).hostname !== new URL(url).hostname) throw new Error("Official source redirected outside the requested host.");
+  const type = response.headers.get("content-type") || "";
+  if (/pdf/i.test(type) || /\\.pdf(?:$|[?#])/i.test(finalUrl)) return {text:"",links:[]};
+  const html = (await response.text()).slice(0, 1_500_000);
+  const text = html.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi," ").replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\\s+/g," ").trim();
+  return {text,links:extractLinks(html,finalUrl)};
 }
 async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> {
-  try {
-    const found = await tavily("search", {
-      query: engine.discoveryQuery, search_depth: "advanced", max_results: 6,
-      include_domains: engine.officialDomains, include_raw_content: false,
-    });
-    const results = (found.results || []).filter((r: any) => typeof r.url === "string" && allowed(r.url, engine.officialDomains));
-    const unique = [...new Map(results.map((r: any) => [r.url, r])).values()].slice(0, 5) as any[];
-    if (!unique.length) return { engineKey: engine.key, notices: [] };
-    let extracted: any[] = [];
-    try {
-      const data = await tavily("extract", { urls: unique.map(r => r.url), extract_depth: "advanced", format: "markdown" });
-      extracted = data.results || [];
-    } catch { /* Search snippets remain discovery leads, never verified evidence. */ }
-    const byUrl = new Map(extracted.map(r => [r.url, r.raw_content || ""]));
-    const now = new Date().toISOString();
-    const notices = unique.map(result => {
-      const body = String(byUrl.get(result.url) || result.content || "").slice(0, 60_000);
-      const chunks = chunkNotice(body, {
-        noticeId: result.url, engineKey: engine.key, title: result.title || engine.label,
-        sourceUrl: result.url, sourceDomain: new URL(result.url).hostname, retrievedAt: now,
-      });
-      return {
-        engineKey: engine.key, examName: engine.label, title: result.title || engine.label,
-        url: result.url, domain: new URL(result.url).hostname, text: body.slice(0, 12_000),
-        chunks, retrievedAt: now, dates: extractFields(body),
-        status: "discovery_lead" as const, sourceScore: typeof result.score === "number" ? result.score : null,
-      };
-    });
-    return { engineKey: engine.key, notices };
-  } catch (error) {
-    return { engineKey: engine.key, notices: [], error: error instanceof Error ? error.message : "Discovery failed" };
+  const discovered: {url:string;title:string;text:string}[] = [];
+  const failures: string[] = [];
+  for (const domain of engine.officialDomains) {
+    const root = "https://" + domain + "/";
+    const candidates = [root, "https://" + domain + "/sitemap.xml"];
+    for (const url of candidates) {
+      try {
+        const page = await fetchOfficial(url);
+        const relevant = page.text.slice(0, 12000);
+        if (url === root && NOTICE_TERMS.test(relevant)) discovered.push({url,title:engine.label+" — official portal",text:relevant});
+        for (const link of page.links.slice(0,12)) {
+          if (!discovered.some(item=>item.url===link)) discovered.push({url:link,title:link.split("/").pop()||engine.label,text:""});
+        }
+      } catch (error) {
+        failures.push(domain+": "+(error instanceof Error?error.message:"fetch failed"));
+      }
+    }
   }
+  const selected=discovered.slice(0,5);
+  const now=new Date().toISOString();
+  const notices:NoticeEvidence[]=[];
+  for(const item of selected){
+    let body=item.text;
+    if(!body){
+      try{
+        const page=await fetchOfficial(item.url);
+        body=page.text;
+      }catch{continue;}
+    }
+    if(!body || !NOTICE_TERMS.test(item.title+" "+body.slice(0,10000))) continue;
+    const title=item.title.slice(0,240);
+    const domain=new URL(item.url).hostname.toLowerCase();
+    const chunks=chunkNotice(body,{noticeId:item.url,engineKey:engine.key,title,sourceUrl:item.url,sourceDomain:domain,retrievedAt:now});
+    notices.push({
+      engineKey:engine.key,examName:engine.label,title,url:item.url,domain,
+      text:body.slice(0,12000),chunks,retrievedAt:now,dates:extractFields(body),
+      status:"discovery_lead",sourceScore:null,signals:classifySignals(title+" "+body),
+    });
+  }
+  return {engineKey:engine.key,notices,error:failures.length?failures.slice(0,2).join("; "):undefined};
 }
 
 const graph = new StateGraph(State)
