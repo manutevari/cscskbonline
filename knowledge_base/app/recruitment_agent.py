@@ -21,14 +21,29 @@ from .recruitment_agent_models import (
 
 
 DATE_PATTERN = r"(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4})"
-TRUSTED_OFFICIAL_DOMAINS = frozenset({
-    "ssc.gov.in", "rrbapply.gov.in", "rrbcdg.gov.in", "sbi.co.in", "ibps.in",
-    "rbi.org.in", "licindia.in", "uppsc.up.nic.in", "uppsc.up.gov.in", "upsssc.gov.in",
-    "uppbpb.gov.in", "ctet.nic.in", "updeled.gov.in", "upessc.up.gov.in", "apply.upessc.org",
-    "joinindianarmy.nic.in", "joinindiannavy.gov.in", "agnipathvayu.cdac.in", "upsc.gov.in",
-    "nta.ac.in", "navodaya.gov.in", "upmsp.edu.in", "cbse.gov.in", "nielit.gov.in",
-    "cpct.mp.gov.in", "rkcl.in", "allahabadhighcourt.in", "sci.gov.in",
-})
+AUTHORITY_DOMAINS = {
+    "Staff Selection Commission": {"ssc.gov.in"},
+    "Railway Recruitment Boards": {"rrbapply.gov.in", "rrbcdg.gov.in"},
+    "State Bank of India": {"sbi.co.in"},
+    "Institute of Banking Personnel Selection": {"ibps.in"},
+    "Reserve Bank of India": {"rbi.org.in"},
+    "Life Insurance Corporation of India": {"licindia.in"},
+    "Uttar Pradesh Public Service Commission": {"uppsc.up.nic.in", "uppsc.up.gov.in"},
+    "Uttar Pradesh Subordinate Services Selection Commission": {"upsssc.gov.in"},
+    "Uttar Pradesh Police Recruitment and Promotion Board": {"uppbpb.gov.in"},
+    "Central Board of Secondary Education": {"ctet.nic.in", "cbse.gov.in"},
+    "Uttar Pradesh Examination Regulatory Authority": {"updeled.gov.in"},
+    "Uttar Pradesh Education Service Selection Commission": {"upessc.up.gov.in", "apply.upessc.org"},
+    "Indian Army": {"joinindianarmy.nic.in"},
+    "Indian Navy": {"joinindiannavy.gov.in"},
+    "Indian Air Force": {"agnipathvayu.cdac.in"},
+    "Union Public Service Commission": {"upsc.gov.in"},
+    "National Testing Agency": {"nta.ac.in"},
+    "Navodaya Vidyalaya Samiti": {"navodaya.gov.in"},
+    "School examination boards": {"upmsp.edu.in", "cbse.gov.in"},
+    "Exam conducting authority": {"nielit.gov.in", "cpct.mp.gov.in", "rkcl.in"},
+    "Court recruitment authorities": {"allahabadhighcourt.in", "sci.gov.in"},
+}
 
 LABELS = {
     "notification_date": ("notification date", "dated", "विज्ञापन दिनांक", "अधिसूचना दिनांक"),
@@ -53,14 +68,15 @@ class RecruitmentState(TypedDict, total=False):
 
 
 @tool
-def validate_official_source(source_url: str) -> dict[str, Any]:
-    """Validate HTTPS against the server-controlled recruitment authority allowlist."""
+def validate_official_source(source_url: str, authority: str) -> dict[str, Any]:
+    """Validate HTTPS against the server-controlled allowlist for this exact authority."""
     parsed = urlparse(source_url)
     host = (parsed.hostname or "").lower().rstrip(".")
+    allowed = AUTHORITY_DOMAINS.get(authority, set())
     valid = parsed.scheme == "https" and bool(host) and any(
-        host == domain or host.endswith("." + domain) for domain in TRUSTED_OFFICIAL_DOMAINS
+        host == domain or host.endswith("." + domain) for domain in allowed
     )
-    return {"valid": valid, "domain": host, "reason": "registered_official_domain" if valid else "source_not_in_server_allowlist"}
+    return {"valid": valid, "domain": host, "reason": "registered_authority_domain" if valid else "source_not_in_authority_allowlist"}
 
 
 @tool
@@ -122,6 +138,7 @@ def _source_node(state: RecruitmentState) -> dict[str, Any]:
     candidate = RecruitmentCandidate.model_validate(state["candidate"])
     checked = validate_official_source.invoke({
         "source_url": str(candidate.source_url),
+        "authority": candidate.authority,
     })
     reasons = [] if checked["valid"] else [checked["reason"]]
     return {"source_valid": bool(checked["valid"]), "source_domain": checked["domain"], "reasons": reasons}
