@@ -71,7 +71,7 @@ function extractLinks(html: string, baseUrl: string): string[] {
 async function fetchOfficial(url: string): Promise<{text:string; links:string[]}> {
   const response = await fetch(url, {
     headers: { "User-Agent": "CSCSKB-Official-Notice-Monitor/1.0 (+https://www.cscskb.online)", Accept: "text/html,application/pdf,application/xml,text/xml,*/*" },
-    cache: "no-store", redirect: "follow", signal: AbortSignal.timeout(12000),
+    cache: "no-store", redirect: "follow", signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new Error("Official source returned HTTP " + response.status);
   const finalUrl = response.url || url;
@@ -85,7 +85,7 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
 async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> {
   const discovered: {url:string;title:string;text:string}[] = [];
   const failures: string[] = [];
-  for (const domain of engine.officialDomains) {
+  for (const domain of engine.officialDomains.slice(0,2)) {
     const root = "https://" + domain + "/";
     const candidates = [root, "https://" + domain + "/sitemap.xml"];
     for (const url of candidates) {
@@ -103,7 +103,7 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
       }
     }
   }
-  const selected=discovered.slice(0,5);
+  const selected=discovered.slice(0,2);
   const now=new Date().toISOString();
   const notices:NoticeEvidence[]=[];
   for(const item of selected){
@@ -114,7 +114,7 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
         body=page.text;
       }catch{continue;}
     }
-    if(!body || !NOTICE_TERMS.test(item.title+" "+body.slice(0,10000))) continue;
+    if(!body || !NOTICE_TERMS.test(item.title+" "+item.url+" "+body.slice(0,10000))) continue;
     const title=item.title.slice(0,240);
     const domain=new URL(item.url).hostname.toLowerCase();
     const chunks=chunkNotice(body,{noticeId:item.url,engineKey:engine.key,title,sourceUrl:item.url,sourceDomain:domain,retrievedAt:now});
