@@ -36,11 +36,26 @@ async function embeddings(input: string[]) {
   const data = await response.json();
   return (data.data || []).sort((a: any,b: any)=>a.index-b.index).map((x: any)=>x.embedding as number[]);
 }
-const cleanDate = (value: string | null | undefined) => {
+function cleanDate(value: string | null | undefined): string | null {
   if (!value) return null;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0,10);
-};
+  const text = value.trim();
+  let year: number, month: number, day: number;
+  const iso = text.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);
+  const numeric = text.match(/^(\\d{1,2})[./-](\\d{1,2})[./-](\\d{2,4})$/);
+  const named = text.match(/^(\\d{1,2})\\s+([A-Za-z]+)\\s+(\\d{4})$/);
+  if (iso) { year=+iso[1]; month=+iso[2]; day=+iso[3]; }
+  else if (numeric) {
+    day=+numeric[1]; month=+numeric[2]; year=+numeric[3];
+    if (year < 100) year += year < 50 ? 2000 : 1900;
+  } else if (named) {
+    day=+named[1]; year=+named[3];
+    const names=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+    month=names.indexOf(named[2].slice(0,3).toLowerCase())+1;
+  } else return null;
+  const date=new Date(Date.UTC(year,month-1,day));
+  if (date.getUTCFullYear()!==year || date.getUTCMonth()!==month-1 || date.getUTCDate()!==day) return null;
+  return date.toISOString().slice(0,10);
+}
 
 export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
   requireConfig();
@@ -52,7 +67,12 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const sourceDomain = new URL(notice.url).hostname.toLowerCase();
       const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");
       const contentHash = sha(fullText || notice.url);
-      const candidateDates = Object.fromEntries(Object.entries(notice.dates || {}).map(([k,v])=>[k,cleanDate(v)]));
+      const extracted = notice.dates || {};
+      const candidateDates = Object.fromEntries([
+        ["start", extracted.formStartDate], ["last", extracted.lastDate],
+        ["correction", extracted.correctionDate], ["examDate", extracted.examDate],
+        ["admit", extracted.admitCardDate], ["result", extracted.resultDate],
+      ].map(([key, value]) => [key, cleanDate(value as string | null | undefined)]).filter(([, value]) => value !== null));
       const documentRows = await rest(
         "recruitment_documents?on_conflict=source_url",
         "POST",
