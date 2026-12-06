@@ -151,7 +151,7 @@ as $$
   from public.recruitment_chunks c
   join public.recruitment_documents d on d.id = c.document_id
   where c.embedding is not null
-    and d.verification_status in ('pending_review','verified')
+    and d.verification_status = 'verified'
     and (filter_state is null or d.state = filter_state)
     and (filter_category is null or d.category = filter_category)
   order by c.embedding <=> query_embedding

@@ -4,16 +4,13 @@ import { persistRecruitmentRun } from "@/lib/recruitment-persistence";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   const authorization = request.headers.get("authorization");
   if (!secret || authorization !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized scheduled job." }, { status: 401 });
-  }
-  if (!process.env.TAVILY_API_KEY && !process.env.tavily_key) {
-    return NextResponse.json({ error: "Tavily API key is not configured." }, { status: 503 });
   }
   if (!(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL) || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return NextResponse.json({ error: "Supabase server credentials are not configured." }, { status: 503 });
