@@ -67,6 +67,7 @@ function extractLinks(html: string, baseUrl: string): string[] {
       if (url.protocol === "https:" && NOTICE_TERMS.test(url.href) && /\\.(pdf|html?|aspx?)(?:[?#]|$)/i.test(url.href)) links.push(url.href);
     } catch { /* Ignore malformed hrefs. */ }
   }
+  for (const match of html.matchAll(/<loc>\\s*([^<]+)\\s*<\\/loc>/gi)) { try { const url=new URL(match[1].trim(),baseUrl); if(url.protocol==="https:" && NOTICE_TERMS.test(url.href)) links.push(url.href); } catch { /* Ignore malformed sitemap locations. */ } }
   return [...new Set(links)];
 }
 async function fetchOfficial(url: string): Promise<{text:string; links:string[]}> {
@@ -76,9 +77,9 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
   });
   if (!response.ok) throw new Error("Official source returned HTTP " + response.status);
   const finalUrl = response.url || url;
-  if (!allowed(finalUrl, new URL(url).hostname.split(".").slice(-2).join(".")) && new URL(finalUrl).hostname !== new URL(url).hostname) throw new Error("Official source redirected outside the requested host.");
+  if (new URL(finalUrl).hostname.toLowerCase() !== new URL(url).hostname.toLowerCase()) throw new Error("Official source redirected outside the requested host.");
   const type = response.headers.get("content-type") || "";
-  if (/pdf/i.test(type) || /\\.pdf(?:$|[?#])/i.test(finalUrl)) return {text:"",links:[]};
+  if (/pdf/i.test(type) || /\\.pdf(?:$|[?#])/i.test(finalUrl)) return {text:"Official PDF notice is available at this URL. Review the original PDF for all dates, eligibility and conditions.",links:[]};
   const html = (await response.text()).slice(0, 1_500_000);
   const text = html.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi," ").replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\\s+/g," ").trim();
   return {text,links:extractLinks(html,finalUrl)};
