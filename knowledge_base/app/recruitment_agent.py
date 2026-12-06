@@ -73,8 +73,13 @@ def validate_official_source(source_url: str, authority: str) -> dict[str, Any]:
     parsed = urlparse(source_url)
     host = (parsed.hostname or "").lower().rstrip(".")
     allowed = AUTHORITY_DOMAINS.get(authority, set())
-    valid = parsed.scheme == "https" and bool(host) and any(
-        host == domain or host.endswith("." + domain) for domain in allowed
+    valid = (
+        parsed.scheme == "https"
+        and bool(host)
+        and parsed.port in (None, 443)
+        and parsed.username is None
+        and parsed.password is None
+        and host in allowed
     )
     return {"valid": valid, "domain": host, "reason": "registered_authority_domain" if valid else "source_not_in_authority_allowlist"}
 
