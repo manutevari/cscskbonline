@@ -34,6 +34,7 @@ AUTHORITY_DOMAINS = {
     "Central Board of Secondary Education": {"ctet.nic.in", "cbse.gov.in"},
     "Uttar Pradesh Examination Regulatory Authority": {"updeled.gov.in"},
     "Uttar Pradesh Education Service Selection Commission": {"upessc.up.gov.in", "apply.upessc.org"},
+    "UPESSC": {"upessc.up.gov.in", "apply.upessc.org"},
     "Indian Army": {"joinindianarmy.nic.in"},
     "Indian Navy": {"joinindiannavy.gov.in"},
     "Indian Air Force": {"agnipathvayu.cdac.in"},
@@ -210,7 +211,22 @@ def _confidence_node(state: RecruitmentState) -> dict[str, Any]:
         retrieved = retrieved.replace(tzinfo=timezone.utc)
     age_days = max(0.0, (now - retrieved.astimezone(timezone.utc)).total_seconds() / 86400)
     freshness = 100.0 if age_days <= 1 else 90.0 if age_days <= 7 else 70.0 if age_days <= 30 else 35.0
-    corroboration = min(100.0, len({urlparse(str(url)).hostname for url in candidate.corroborating_urls if urlparse(str(url)).hostname}) * 50.0)
+    allowed_domains = AUTHORITY_DOMAINS.get(candidate.authority, set())
+    primary_host = urlparse(str(candidate.source_url)).hostname
+    corroborating_hosts = set()
+    for url in candidate.corroborating_urls:
+        parsed_url = urlparse(str(url))
+        host = (parsed_url.hostname or "").lower().rstrip(".")
+        if (
+            parsed_url.scheme == "https"
+            and parsed_url.port in (None, 443)
+            and parsed_url.username is None
+            and parsed_url.password is None
+            and host in allowed_domains
+            and host != primary_host
+        ):
+            corroborating_hosts.add(host)
+    corroboration = min(100.0, len(corroborating_hosts) * 50.0)
     fields = [getattr(extraction, name) for name in LABELS]
     present = [field for field in fields if field.value and field.evidence_excerpt]
     extraction_accuracy = (sum(field.confidence for field in present) / len(present) * 100) if present else 0.0
