@@ -42,16 +42,14 @@ function extractFields(text: string) {
     resultDate: labeledDate(text, ["result date","result declaration","परिणाम तिथि"]),
   };
 }
-  catch { return false; }
-}
 const NOTICE_TERMS = /(recruit|advert|notification|notice|exam|answer.?key|objection|result|admit.?card|application|super.?tet|assistant.?teacher|भर्ती|विज्ञप्ति|परीक्षा|उत्तर.?कुंजी|आपत्ति|परिणाम)/i;
 const SIGNALS = [
   ["answer_key", /answer\s*key|उत्तर\s*कुंजी/i],
   ["objection_window", /objection|challenge\s*window|प्रश्न.*आपत्ति|आपत्ति.*तिथि/i],
   ["result", /result|परिणाम/i],
-  ["admit_card", /admit\\s*card|hall\\s*ticket|प्रवेश\\s*पत्र/i],
+  ["admit_card", /admit\s*card|hall\s*ticket|प्रवेश\s*पत्र/i],
   ["application", /application|registration|आवेदन/i],
-  ["exam_schedule", /exam(ination)?\\s*(date|schedule)|परीक्षा\\s*(तिथि|कार्यक्रम)/i],
+  ["exam_schedule", /exam(ination)?\s*(date|schedule)|परीक्षा\s*(तिथि|कार्यक्रम)/i],
 ];
 function classifySignals(text: string): string[] {
   return SIGNALS.filter(([,pattern]) => (pattern as RegExp).test(text)).map(([name]) => name as string);
