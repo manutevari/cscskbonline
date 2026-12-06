@@ -9,5 +9,6 @@ export async function GET(){
   ragModel:Boolean(process.env.OPENAI_API_KEY||process.env.OPENROUTER_API_KEY),
   whatsapp:Boolean(process.env.WHATSAPP_ACCESS_TOKEN&&process.env.WHATSAPP_PHONE_NUMBER_ID&&process.env.CSC_OWNER_WHATSAPP)
  };
- return NextResponse.json({checkedAt:new Date().toISOString(),checks,ready:Object.values(checks).every(Boolean),note:"Configuration presence only; database schema, external provider connectivity and delivery are not verified by this endpoint."},{headers:{"Cache-Control":"no-store"}});
+ const radarReady=checks.discovery&&checks.postgres;
+ return NextResponse.json({checkedAt:new Date().toISOString(),checks,radarReady,ready:radarReady,note:"Configuration presence only; database schema, provider connectivity, cron execution and delivery are not verified. Embeddings and WhatsApp are optional for the official-notice radar."},{headers:{"Cache-Control":"no-store"}});
 }
