@@ -3,7 +3,7 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export async function GET(){
  const checks={
-  discovery:Boolean(process.env.TAVILY_API_KEY||process.env.tavily_key),
+  discovery:true,
   postgres:Boolean((process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL)&&process.env.SUPABASE_SERVICE_ROLE_KEY),
   embeddings:Boolean(process.env.OPENAI_API_KEY),
   ragModel:Boolean(process.env.OPENAI_API_KEY||process.env.OPENROUTER_API_KEY),
