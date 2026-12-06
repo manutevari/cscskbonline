@@ -21,6 +21,15 @@ from .recruitment_agent_models import (
 
 
 DATE_PATTERN = r"(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4})"
+TRUSTED_OFFICIAL_DOMAINS = frozenset({
+    "ssc.gov.in", "rrbapply.gov.in", "rrbcdg.gov.in", "sbi.co.in", "ibps.in",
+    "rbi.org.in", "licindia.in", "uppsc.up.nic.in", "uppsc.up.gov.in", "upsssc.gov.in",
+    "uppbpb.gov.in", "ctet.nic.in", "updeled.gov.in", "upessc.up.gov.in", "apply.upessc.org",
+    "joinindianarmy.nic.in", "joinindiannavy.gov.in", "agnipathvayu.cdac.in", "upsc.gov.in",
+    "nta.ac.in", "navodaya.gov.in", "upmsp.edu.in", "cbse.gov.in", "nielit.gov.in",
+    "cpct.mp.gov.in", "rkcl.in", "allahabadhighcourt.in", "sci.gov.in",
+})
+
 LABELS = {
     "notification_date": ("notification date", "dated", "विज्ञापन दिनांक", "अधिसूचना दिनांक"),
     "application_start": ("application start date", "online application starts", "आवेदन प्रारम्भ", "आवेदन प्रारंभ"),
@@ -44,15 +53,14 @@ class RecruitmentState(TypedDict, total=False):
 
 
 @tool
-def validate_official_source(source_url: str, official_domains: list[str]) -> dict[str, Any]:
-    """Validate HTTPS and exact registered official-domain membership for a recruitment source URL."""
+def validate_official_source(source_url: str) -> dict[str, Any]:
+    """Validate HTTPS against the server-controlled recruitment authority allowlist."""
     parsed = urlparse(source_url)
     host = (parsed.hostname or "").lower().rstrip(".")
-    allowed = {item.lower().strip().rstrip(".") for item in official_domains}
     valid = parsed.scheme == "https" and bool(host) and any(
-        host == domain or host.endswith("." + domain) for domain in allowed
+        host == domain or host.endswith("." + domain) for domain in TRUSTED_OFFICIAL_DOMAINS
     )
-    return {"valid": valid, "domain": host, "reason": "registered_official_domain" if valid else "source_not_in_official_allowlist"}
+    return {"valid": valid, "domain": host, "reason": "registered_official_domain" if valid else "source_not_in_server_allowlist"}
 
 
 @tool
@@ -114,7 +122,6 @@ def _source_node(state: RecruitmentState) -> dict[str, Any]:
     candidate = RecruitmentCandidate.model_validate(state["candidate"])
     checked = validate_official_source.invoke({
         "source_url": str(candidate.source_url),
-        "official_domains": candidate.official_domains,
     })
     reasons = [] if checked["valid"] else [checked["reason"]]
     return {"source_valid": bool(checked["valid"]), "source_domain": checked["domain"], "reasons": reasons}
