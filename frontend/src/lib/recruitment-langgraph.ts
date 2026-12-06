@@ -94,6 +94,8 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
         const relevant = page.text.slice(0, 12000);
         if (url === root && NOTICE_TERMS.test(relevant)) discovered.push({url,title:engine.label+" — official portal",text:relevant});
         for (const link of page.links.slice(0,12)) {
+          const linkHost = new URL(link).hostname.toLowerCase();
+          if (!engine.officialDomains.some(domain => linkHost === domain || linkHost.endsWith("." + domain))) continue;
           if (!discovered.some(item=>item.url===link)) discovered.push({url:link,title:link.split("/").pop()||engine.label,text:""});
         }
       } catch (error) {
