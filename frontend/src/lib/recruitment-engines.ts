@@ -60,6 +60,7 @@ export const RECRUITMENT_ENGINES: RecruitmentEngine[] = [
   make("up-police","UP Police Constable / SI","UP","Uttar Pradesh Police Recruitment and Promotion Board",["uppbpb.gov.in"],"UP Police Constable SI official recruitment advertisement notification"),
   make("ctet","CTET","Teaching","Central Board of Secondary Education",["ctet.nic.in"],"CTET official information bulletin application schedule exam date"),
   make("uptet","UPTET / State TET","Teaching","Uttar Pradesh Examination Regulatory Authority",["updeled.gov.in"],"UPTET official notification information bulletin application exam schedule"),
+  make("super-tet-upessc-assistant-teacher","SuperTET / UPESSC Assistant Teacher (Urban)","Teaching","Uttar Pradesh Education Service Selection Commission",["upessc.up.gov.in","apply.upessc.org"],"site:upessc.up.gov.in OR site:apply.upessc.org SuperTET Assistant Teacher Urban Primary Basic Education official advertisement notification application exam date answer key result"),
   make("teacher-prt-tgt-pgt","PRT / TGT / PGT Recruitment","Teaching","Recruiting education authority",["upessc.up.gov.in","apply.upessc.org","cbse.gov.in"],"teacher recruitment PRT TGT PGT official advertisement notification"),
   make("army-agniveer-tes","Army Agniveer / TES","Defence","Indian Army",["joinindianarmy.nic.in"],"Indian Army Agniveer TES official recruitment notification"),
   make("navy-agniveer","Navy / Agniveer","Defence","Indian Navy",["joinindiannavy.gov.in"],"Indian Navy Agniveer official recruitment notification"),
