@@ -12,22 +12,22 @@ from app.recruitment_agent_models import RecruitmentCandidate
 
 
 def test_registered_official_domain_is_accepted():
-    result = validate_official_source("https://upessc.up.gov.in/notice.pdf", "Uttar Pradesh Education Service Selection Commission")
+    result = validate_official_source.invoke({"source_url": "https://upessc.up.gov.in/notice.pdf", "authority": "Uttar Pradesh Education Service Selection Commission"})
     assert result["valid"] is True
 
 
 def test_lookalike_domain_is_rejected():
-    result = validate_official_source("https://upessc.up.gov.in.attacker.example/notice.pdf", "Uttar Pradesh Education Service Selection Commission")
+    result = validate_official_source.invoke({"source_url": "https://upessc.up.gov.in.attacker.example/notice.pdf", "authority": "Uttar Pradesh Education Service Selection Commission"})
     assert result["valid"] is False
 
 
 def test_domain_from_another_authority_is_rejected():
-    result = validate_official_source("https://ssc.gov.in/notice.pdf", "Uttar Pradesh Education Service Selection Commission")
+    result = validate_official_source.invoke({"source_url": "https://ssc.gov.in/notice.pdf", "authority": "Uttar Pradesh Education Service Selection Commission"})
     assert result["valid"] is False
 
 
 def test_non_https_source_is_rejected():
-    result = validate_official_source("http://upessc.up.gov.in/notice.pdf", "Uttar Pradesh Education Service Selection Commission")
+    result = validate_official_source.invoke({"source_url": "http://upessc.up.gov.in/notice.pdf", "authority": "Uttar Pradesh Education Service Selection Commission"})
     assert result["valid"] is False
 
 
