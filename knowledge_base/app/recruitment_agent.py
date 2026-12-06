@@ -154,7 +154,11 @@ def _extract_node(state: RecruitmentState) -> dict[str, Any]:
     if not state.get("source_valid"):
         return {"extraction": RecruitmentExtraction().model_dump()}
     deterministic = extract_labeled_recruitment_fields.invoke({"document_text": candidate.document_text})
-    model_result = _model_extraction(candidate.document_text)
+    try:
+        model_result = _model_extraction(candidate.document_text)
+    except Exception:
+        # Provider errors never prevent deterministic evidence extraction.
+        model_result = None
     if model_result is not None:
         # Preserve deterministic evidence when the model omits a supporting excerpt.
         for name in LABELS:
@@ -169,6 +173,15 @@ def _extract_node(state: RecruitmentState) -> dict[str, Any]:
             **{name: _field_from(value) for name, value in deterministic.items()},
             extraction_method="deterministic",
         )
+
+    # Model-generated citations are not trusted: evidence excerpts must literally
+    # occur in the retrieved source text before they can contribute to confidence.
+    source_folded = candidate.document_text.casefold()
+    for name in LABELS:
+        field = getattr(extraction, name)
+        if field.evidence_excerpt and field.evidence_excerpt.casefold() not in source_folded:
+            field.evidence_excerpt = None
+            field.confidence = 0.0
     return {"extraction": extraction.model_dump()}
 
 
