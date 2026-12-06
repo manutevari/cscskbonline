@@ -40,9 +40,9 @@ function cleanDate(value: string | null | undefined): string | null {
   if (!value) return null;
   const text = value.trim();
   let year: number, month: number, day: number;
-  const iso = text.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);
-  const numeric = text.match(/^(\\d{1,2})[./-](\\d{1,2})[./-](\\d{2,4})$/);
-  const named = text.match(/^(\\d{1,2})\\s+([A-Za-z]+)\\s+(\\d{4})$/);
+  const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  const numeric = text.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
+  const named = text.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
   if (iso) { year=+iso[1]; month=+iso[2]; day=+iso[3]; }
   else if (numeric) {
     day=+numeric[1]; month=+numeric[2]; year=+numeric[3];
