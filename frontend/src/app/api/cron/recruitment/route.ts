@@ -12,9 +12,6 @@ export async function GET(request: NextRequest) {
   if (!secret || authorization !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized scheduled job." }, { status: 401 });
   }
-  if (!process.env.TAVILY_API_KEY && !process.env.tavily_key) {
-    return NextResponse.json({ error: "Tavily API key is not configured." }, { status: 503 });
-  }
   if (!(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL) || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return NextResponse.json({ error: "Supabase server credentials are not configured." }, { status: 503 });
   }
