@@ -42,14 +42,12 @@ function extractFields(text: string) {
     resultDate: labeledDate(text, ["result date","result declaration","परिणाम तिथि"]),
   };
 }
-function allowed(url: string, domains: string[]) {
-  try { const host = new URL(url).hostname.toLowerCase(); return domains.some(d => host === d || host.endsWith("." + d)); }
   catch { return false; }
 }
 const NOTICE_TERMS = /(recruit|advert|notification|notice|exam|answer.?key|objection|result|admit.?card|application|super.?tet|assistant.?teacher|भर्ती|विज्ञप्ति|परीक्षा|उत्तर.?कुंजी|आपत्ति|परिणाम)/i;
 const SIGNALS = [
-  ["answer_key", /answer\\s*key|उत्तर\\s*कुंजी/i],
-  ["objection_window", /objection|challenge\\s*window|प्रश्न.*आपत्ति|आपत्ति.*तिथि/i],
+  ["answer_key", /answer\s*key|उत्तर\s*कुंजी/i],
+  ["objection_window", /objection|challenge\s*window|प्रश्न.*आपत्ति|आपत्ति.*तिथि/i],
   ["result", /result|परिणाम/i],
   ["admit_card", /admit\\s*card|hall\\s*ticket|प्रवेश\\s*पत्र/i],
   ["application", /application|registration|आवेदन/i],
@@ -60,14 +58,14 @@ function classifySignals(text: string): string[] {
 }
 function extractLinks(html: string, baseUrl: string): string[] {
   const links: string[] = [];
-  const regex = /href\\s*=\\s*["']([^"'#]+)["']/gi;
+  const regex = /href\s*=\s*["']([^"'#]+)["']/gi;
   for (const match of html.matchAll(regex)) {
     try {
       const url = new URL(match[1], baseUrl);
-      if (url.protocol === "https:" && NOTICE_TERMS.test(url.href) && /\\.(pdf|html?|aspx?)(?:[?#]|$)/i.test(url.href)) links.push(url.href);
+      if (url.protocol === "https:" && NOTICE_TERMS.test(url.href) && /\.(pdf|html?|aspx?)(?:[?#]|$)/i.test(url.href)) links.push(url.href);
     } catch { /* Ignore malformed hrefs. */ }
   }
-  for (const match of html.matchAll(/<loc>\\s*([^<]+)\\s*<\\/loc>/gi)) { try { const url=new URL(match[1].trim(),baseUrl); if(url.protocol==="https:" && NOTICE_TERMS.test(url.href)) links.push(url.href); } catch { /* Ignore malformed sitemap locations. */ } }
+  for (const match of html.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)) { try { const url=new URL(match[1].trim(),baseUrl); if(url.protocol==="https:" && NOTICE_TERMS.test(url.href)) links.push(url.href); } catch { /* Ignore malformed sitemap locations. */ } }
   return [...new Set(links)];
 }
 async function fetchOfficial(url: string): Promise<{text:string; links:string[]}> {
@@ -79,7 +77,7 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
   const finalUrl = response.url || url;
   if (new URL(finalUrl).hostname.toLowerCase() !== new URL(url).hostname.toLowerCase()) throw new Error("Official source redirected outside the requested host.");
   const type = response.headers.get("content-type") || "";
-  if (/pdf/i.test(type) || /\\.pdf(?:$|[?#])/i.test(finalUrl)) return {text:"Official PDF notice is available at this URL. Review the original PDF for all dates, eligibility and conditions.",links:[]};
+  if (/pdf/i.test(type) || /\.pdf(?:$|[?#])/i.test(finalUrl)) return {text:"Official PDF notice is available at this URL. Review the original PDF for all dates, eligibility and conditions.",links:[]};
   const html = (await response.text()).slice(0, 1_500_000);
   const text = html.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi," ").replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\\s+/g," ").trim();
   return {text,links:extractLinks(html,finalUrl)};
