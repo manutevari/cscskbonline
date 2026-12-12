@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 
 const rowsAll = [
 {exam:"SSC CGL",cat:"SSC",age:"18–32",fee:"UR/OBC/EWS ₹100 · SC/ST/PwBD/Women exempt",qual:"Graduate",url:"https://ssc.gov.in/"},
-{exam:"SSC CHSL",cat:"SSC",age:"18–27",fee:"₹100 · exemptions as notified",qual:"12th",url:"https://ssc.gov.in/"},
+{exam:"SSC CHSL 2026",cat:"SSC",age:"18–27",fee:"₹100 · exemptions as notified",qual:"12th",status:"Tier-I examination in progress",examDate:"03-12-2026 to 31-12-2026",admit:"Candidate login · 2–3 days before allotted date",url:"https://ssc.gov.in/"} ,
 {exam:"SSC MTS / Havaldar",cat:"SSC",age:"18–25 / 18–27",fee:"₹100 · exemptions as notified",qual:"10th",url:"https://ssc.gov.in/"},
 {exam:"SSC GD Constable",cat:"SSC",age:"18–23",fee:"₹100 · exemptions as notified",qual:"10th",url:"https://ssc.gov.in/"},
 {exam:"SSC CPO",cat:"SSC",age:"20–25",fee:"₹100 · exemptions as notified",qual:"Graduate",url:"https://ssc.gov.in/"},
@@ -11,6 +11,7 @@ const rowsAll = [
 {exam:"RRB NTPC",cat:"Railway",age:"Notice-based",fee:"Category-wise; see notice",qual:"12th / Graduate by post",url:"https://www.rrbapply.gov.in/"},
 {exam:"RRB Group D",cat:"Railway",age:"Notice-based",fee:"Category-wise; see notice",qual:"10th / ITI",url:"https://www.rrbapply.gov.in/"},
 {exam:"RRB ALP / Technician",cat:"Railway",age:"Notice-based",fee:"Category-wise; see notice",qual:"ITI / Diploma",url:"https://www.rrbapply.gov.in/"},
+{exam:"RRB Isolated Categories CEN 09/2026",cat:"Railway",age:"Post-wise · 18–40 maximum varies",fee:"See CEN 09/2026",qual:"Post-specific",status:"Applications closed · modification window open",start:"05-11-2026",last:"04-12-2026",correction:"07-12-2026 to 16-12-2026",examDate:"Not announced",url:"https://www.rrbapply.gov.in/"},
 {exam:"SBI PO / Clerk",cat:"Banking",age:"Notice-based",fee:"Category-wise; see notice",qual:"Graduate",url:"https://sbi.co.in/web/careers"},
 {exam:"IBPS PO / Clerk",cat:"Banking",age:"Notice-based",fee:"Category-wise; see notice",qual:"Graduate",url:"https://www.ibps.in/"},
 {exam:"RBI Assistant / Grade B",cat:"Banking",age:"Notice-based",fee:"Category-wise; see notice",qual:"Post-specific",url:"https://www.rbi.org.in/"},
@@ -18,8 +19,9 @@ const rowsAll = [
 {exam:"UPPSC PCS",cat:"UP",age:"Notice-based",fee:"Category-wise; see notice",qual:"Graduate",url:"https://uppsc.up.nic.in/"},
 {exam:"UPSSSC PET",cat:"UP",age:"Notice-based",fee:"Category-wise; see notice",qual:"As notified",url:"https://upsssc.gov.in/"},
 {exam:"UPSSSC Lekhpal / Junior Assistant",cat:"UP",age:"Notice-based",fee:"Category-wise; see notice",qual:"Post-specific",url:"https://upsssc.gov.in/"},
-{exam:"UP Police Constable / SI",cat:"UP",age:"Notice-based",fee:"Category-wise; see notice",qual:"12th / Graduate by post",url:"https://uppbpb.gov.in/"},
-{exam:"CTET",cat:"Teaching",age:"Verify notice",fee:"Category-wise; see notice",qual:"Teacher qualification",url:"https://ctet.nic.in/"},
+{exam:"UP Police Constable 2026",cat:"UP",age:"18–22 male · 18–25 female (relaxation as notified)",fee:"UR/OBC/EWS ₹500 · SC/ST ₹400",qual:"12th pass",vacancies:"2,954",status:"Applications open",start:"11-12-2026",last:"10-01-2027",correction:"Fee reconciliation till 13-01-2027",url:"https://uppbpb.gov.in/"} ,
+{exam:"UP Police SI 2026",cat:"UP",age:"As per official notice",fee:"See advertisement",qual:"Graduate",status:"Advertisement published · dates verify notice",url:"https://uppbpb.gov.in/"},
+{exam:"CTET December 2026",cat:"Teaching",age:"No upper age limit (verify bulletin)",fee:"Category-wise; see notice",qual:"Teacher qualification",status:"Exam scheduled / admit card released",examDate:"12-12-2026 to 13-12-2026",admit:"Released · candidate login",url:"https://ctet.nic.in/"},
 {exam:"SuperTET / UPESSC Assistant Teacher (Urban)",cat:"Teaching",age:"Notice-based",fee:"Category-wise; see official notice",qual:"As notified in recruitment advertisement",url:"https://upessc.up.gov.in/"},
 {exam:"UPTET / State TET",cat:"Teaching",age:"Notice-based",fee:"Category-wise; see notice",qual:"D.El.Ed / B.Ed etc.",url:"https://updeled.gov.in/"},
 {exam:"PRT / TGT / PGT Recruitment",cat:"Teaching",age:"Recruitment-specific",fee:"Category-wise; see notice",qual:"Relevant degree + teacher qualification",url:"https://www.cbse.gov.in/"},
