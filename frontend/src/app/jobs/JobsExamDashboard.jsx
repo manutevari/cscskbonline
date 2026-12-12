@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useState } from "react";
 
 const rowsAll = [
-{exam:"SSC CGL 2026",cat:"SSC",age:"18–32",fee:"UR/OBC/EWS ₹100 · SC/ST/PwBD/Women exempt",qual:"Graduate",status:"Tier-I completed · Tier-II schedule tentative",examDate:"Tier-II: December 2026 (tentative)",url:"https://ssc.gov.in/home/notice-board"},
+{exam:"SSC CGL",cat:"SSC",age:"18–32",fee:"UR/OBC/EWS ₹100 · SC/ST/PwBD/Women exempt",qual:"Graduate",url:"https://ssc.gov.in/"},
 {exam:"SSC CHSL 2026",cat:"SSC",age:"18–27",fee:"₹100 · exemptions as notified",qual:"12th",status:"Tier-I examination in progress",examDate:"03-12-2026 to 31-12-2026",admit:"Candidate login · 2–3 days before allotted date",url:"https://ssc.gov.in/"} ,
-{exam:"SSC MTS / Havaldar 2026",cat:"SSC",age:"18–25 / 18–27",fee:"₹100 · exemptions as notified",qual:"10th",status:"Calendar window Sep–Nov 2026 passed; revised schedule awaited",start:"June 2026 (calendar)",last:"July 2026 (calendar)",examDate:"Revised date awaited",url:"https://ssc.gov.in/for-candidates/examination-calendar"},
+{exam:"SSC MTS / Havaldar",cat:"SSC",age:"18–25 / 18–27",fee:"₹100 · exemptions as notified",qual:"10th",url:"https://ssc.gov.in/"},
 {exam:"SSC GD Constable",cat:"SSC",age:"18–23",fee:"₹100 · exemptions as notified",qual:"10th",url:"https://ssc.gov.in/"},
-{exam:"SSC CPO 2026",cat:"SSC",age:"20–25",fee:"₹100 · exemptions as notified",qual:"Graduate",status:"Paper-I held / re-exam notice issued",examDate:"October–November 2026 (calendar; re-exam notice 27-11-2026)",url:"https://ssc.gov.in/home/notice-board"},
+{exam:"SSC CPO",cat:"SSC",age:"20–25",fee:"₹100 · exemptions as notified",qual:"Graduate",url:"https://ssc.gov.in/"},
 {exam:"SSC Stenographer",cat:"SSC",age:"Notice-based",fee:"See notice",qual:"12th + skill test",url:"https://ssc.gov.in/"},
 {exam:"RRB NTPC",cat:"Railway",age:"Notice-based",fee:"Category-wise; see notice",qual:"12th / Graduate by post",url:"https://www.rrbapply.gov.in/"},
 {exam:"RRB Group D",cat:"Railway",age:"Notice-based",fee:"Category-wise; see notice",qual:"10th / ITI",url:"https://www.rrbapply.gov.in/"},
