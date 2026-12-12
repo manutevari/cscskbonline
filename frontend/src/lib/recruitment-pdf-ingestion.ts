@@ -138,7 +138,6 @@ export async function extractRecruitmentPdfText(
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const documentTask = pdfjs.getDocument({
     data: new Uint8Array(bytes),
-    isEvalSupported: false,
     useSystemFonts: true,
     stopAtErrors: true,
   });
@@ -191,7 +190,6 @@ export async function extractRecruitmentPdfText(
       },
     };
   } finally {
-    if (document) await document.destroy();
-    else await documentTask.destroy();
+    await documentTask.destroy();
   }
 }
