@@ -7,6 +7,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
+  if (process.env.RECRUITMENT_DISCOVERY_ENABLED !== "true") {
+    return NextResponse.json({ disabled: true, reason: "Recruitment discovery is disabled to prevent external API charges." }, { status: 503 });
+  }
   const secret = process.env.CRON_SECRET;
   const authorization = request.headers.get("authorization");
   if (!secret || authorization !== `Bearer ${secret}`) {
