@@ -10,8 +10,8 @@ export const maxDuration = 300;
 export async function POST(request: NextRequest) {
   const actor = authenticateMarketingActor(request);
   if (!actor || actor.role !== "owner_admin") return unauthorized();
-  if (!process.env.TAVILY_API_KEY && !process.env.tavily_key) {
-    return NextResponse.json({ error: "Tavily API key is not configured.", setupRequired: true }, { status: 503 });
+  if (process.env.RECRUITMENT_DISCOVERY_ENABLED !== "true") {
+    return NextResponse.json({ error: "Recruitment discovery is disabled to prevent external API charges. Enable it only after configuring an approved provider and budget.", setupRequired: true }, { status: 503 });
   }
   try {
     const result = await runRecruitmentGraph();
