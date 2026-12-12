@@ -95,7 +95,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       if (!documentId) throw new Error("Document upsert returned no document ID.");
       const parts = notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1400),contentHash:sha(fullText.slice(0,1400)),metadata:{}}];
       if (parts.length) {
-        const vectors = OPENAI_KEY ? await embeddings(parts.map(p=>p.text)) : parts.map(() => null);
+        const vectors = parts.map(() => null); // Free-tier default: never call a paid embedding API.
         const rows = parts.map((part,i)=>({
           document_id: documentId, chunk_index: part.chunkIndex, chunk_text: part.text,
           content_hash: part.contentHash, embedding: vectors[i],
