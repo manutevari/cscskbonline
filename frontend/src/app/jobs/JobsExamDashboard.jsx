@@ -16,7 +16,6 @@ const rowsAll = [
 {exam:"RBI Assistant / Grade B",cat:"Banking",age:"Notice-based",fee:"Category-wise; see notice",qual:"Post-specific",url:"https://www.rbi.org.in/"},
 {exam:"LIC AAO / Assistant",cat:"Insurance",age:"Notice-based",fee:"Category-wise; see notice",qual:"Post-specific",url:"https://licindia.in/"},
 {exam:"UPPSC PCS",cat:"UP",age:"Notice-based",fee:"Category-wise; see notice",qual:"Graduate",url:"https://uppsc.up.nic.in/"},
-{exam:"UPPSC RO / ARO (Samiksha Adhikari) 2026",cat:"UP",age:"21–40 (as on 01-07-2026)",fee:"See official advertisement",qual:"Bachelor’s degree; post-specific computer / Hindi typing requirements",vacancies:"501",status:"Applications closed · correction ended 03-12-2026",start:"26-10-2026",last:"26-11-2026",correction:"03-12-2026",url:"https://uppsc.up.nic.in/SampleCopy/Complete_Sample_Copy3.pdf"},
 {exam:"UPSSSC PET",cat:"UP",age:"Notice-based",fee:"Category-wise; see notice",qual:"As notified",url:"https://upsssc.gov.in/"},
 {exam:"UPSSSC Lekhpal / Junior Assistant",cat:"UP",age:"Notice-based",fee:"Category-wise; see notice",qual:"Post-specific",url:"https://upsssc.gov.in/"},
 {exam:"UP Police Constable / SI",cat:"UP",age:"Notice-based",fee:"Category-wise; see notice",qual:"12th / Graduate by post",url:"https://uppbpb.gov.in/"},
