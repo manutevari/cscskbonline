@@ -4,6 +4,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const DATE_FIELDS = ["start", "last", "correction", "examDate", "admit", "result"] as const;
+const TEXT_FIELDS = ["notificationStatus", "citySlipStatus", "admitStatus", "resultStatus"] as const;
+const URL_FIELDS = ["notificationUrl", "citySlipUrl", "admitCardUrl", "resultUrl"] as const;
 const OFFICIAL_DOMAINS = [
   "ssc.gov.in", "uppsc.up.nic.in", "uppsc.up.gov.in", "upsssc.gov.in",
   "uppbpb.gov.in", "rrbapply.gov.in", "rrbcdg.gov.in", "upessc.up.gov.in",
@@ -50,7 +52,15 @@ async function readDatabaseRecords() {
       const date = row.candidate_dates?.[field];
       if (validDate(date)) fields[field] = date;
     }
-    return Object.keys(fields).length ? [{ exam: row.organization, fields, sourceUrl: row.source_url }] : [];
+    for (const field of TEXT_FIELDS) {
+      const value = row.candidate_dates?.[field];
+      if (typeof value === "string" && value.trim().length > 0 && value.length <= 100) fields[field] = value.trim();
+    }
+    for (const field of URL_FIELDS) {
+      const value = row.candidate_dates?.[field];
+      if (isOfficialUrl(value)) fields[field] = value;
+    }
+    return Object.keys(fields).length ? [{ exam: row.organization, fields, sourceUrl: row.source_url, sourceVerifiedAt: row.verified_at || null }] : [];
   });
 }
 
@@ -78,6 +88,16 @@ export async function GET() {
         const date = candidate.fields?.[field];
         const evidence = candidate.evidence?.[field];
         if (validDate(date) && evidence?.verified === true && isOfficialUrl(evidence?.url)) fields[field] = date;
+      }
+      for (const field of TEXT_FIELDS) {
+        const value = candidate.fields?.[field];
+        const evidence = candidate.evidence?.[field];
+        if (typeof value === "string" && value.trim().length > 0 && value.length <= 100 && evidence?.verified === true && isOfficialUrl(evidence?.url)) fields[field] = value.trim();
+      }
+      for (const field of URL_FIELDS) {
+        const value = candidate.fields?.[field];
+        const evidence = candidate.evidence?.[field];
+        if (isOfficialUrl(value) && evidence?.verified === true && isOfficialUrl(evidence?.url)) fields[field] = value;
       }
       return Object.keys(fields).length ? [{ exam: candidate.exam.trim(), fields }] : [];
     });
