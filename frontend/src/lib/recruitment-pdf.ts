@@ -11,7 +11,6 @@ export async function extractOfficialPdfText(bytes: Uint8Array): Promise<{ text:
     data: bytes,
     useSystemFonts: true,
     disableFontFace: true,
-    isEvalSupported: false,
     useWorkerFetch: false,
     verbosity: 0,
   });
@@ -30,6 +29,6 @@ export async function extractOfficialPdfText(bytes: Uint8Array): Promise<{ text:
     }
     return { text: pageTexts.join("\n\n").replace(/[ \t]+/g, " ").trim(), pages: document.numPages };
   } finally {
-    await document.destroy();
+    await task.destroy();
   }
 }
