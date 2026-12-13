@@ -27,6 +27,26 @@ function validDate(value: unknown): value is string {
   const parsed = new Date(value + "T00:00:00.000Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === value;
 }
+function evidenceDate(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (validDate(text)) return text;
+  const isoLike = text.match(/^(\\d{1,2})[./-](\\d{1,2})[./-](\\d{4})$/);
+  if (isoLike) {
+    const [, day, month, year] = isoLike;
+    const d = new Date(Date.UTC(Number(year), Number(month)-1, Number(day)));
+    return d.getUTCFullYear()===Number(year) && d.getUTCMonth()===Number(month)-1 && d.getUTCDate()===Number(day) ? d.toISOString().slice(0,10) : null;
+  }
+  const named = text.match(/^(\\d{1,2})\\s+([A-Za-z]{3,9})\\s+(\\d{4})$/);
+  if (named) {
+    const months=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+    const month=months.indexOf(named[2].slice(0,3).toLowerCase());
+    if (month<0) return null;
+    const d=new Date(Date.UTC(Number(named[3]),month,Number(named[1])));
+    return d.getUTCFullYear()===Number(named[3]) && d.getUTCMonth()===month && d.getUTCDate()===Number(named[1]) ? d.toISOString().slice(0,10) : null;
+  }
+  return null;
+}
 function config() {
   const base = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -92,23 +112,31 @@ export async function POST(request: NextRequest) {
     if (!accepted.length) return NextResponse.json({error:"Provide at least one date field to approve."},{status:400});
     const evParams = new URLSearchParams({select:"id,metadata,source_url",document_id:"eq."+documentId,evidence_status:"in.(pending_review,officially_confirmed)",order:"retrieved_at.desc",limit:"100"});
     const evidenceRows = await db("recruitment_evidence?"+evParams.toString());
-    const matchingEvidence = (Array.isArray(evidenceRows)?evidenceRows:[]).some((e:any)=>{
-      if (!officialUrl(e.source_url)) return false;
-      const fields = e.metadata?.fieldEvidence || {};
-      return accepted.every(key => {
-        const aliases:Record<string,string[]> = {start:["formStartDate","start"],last:["lastDate","last"],correction:["correctionDate","correction"],examDate:["examDate"],admit:["admitCardDate","admit"],result:["resultDate","result"]};
-        return aliases[key].some(alias => fields[alias]?.value === nextDates[key] && fields[alias]?.sourceUrl === e.source_url);
+    const aliases:Record<string,string[]> = {start:["formStartDate","start"],last:["lastDate","last"],correction:["correctionDate","correction"],examDate:["examDate"],admit:["admitCardDate","admit"],result:["resultDate","result"]};
+    const evidenceList = Array.isArray(evidenceRows) ? evidenceRows : [];
+    const evidenceForField:Record<string,any> = {};
+    for (const key of accepted) {
+      const match = evidenceList.find((e:any) => {
+        if (!officialUrl(e.source_url)) return false;
+        const fields = e.metadata?.fieldEvidence || {};
+        return aliases[key].some(alias => evidenceDate(fields[alias]?.value) === nextDates[key] && fields[alias]?.sourceUrl === e.source_url);
       });
-    });
-    if (!matchingEvidence) return NextResponse.json({error:"Approval blocked: each approved date must match stored field-level evidence from an allowlisted official source."},{status:422});
+      if (!match) return NextResponse.json({error:"Approval blocked: "+key+" has no matching field-level evidence from an allowlisted official source."},{status:422});
+      evidenceForField[key] = match;
+    }
     const updated = await db("recruitment_documents?id=eq."+encodeURIComponent(documentId),"PATCH",{
       exam_key:examKey,cycle_key:cycleKey,candidate_dates:nextDates,verification_status:"verified",
       verified_at:new Date().toISOString(),verified_by:actor.id,updated_at:new Date().toISOString()
     },"return=representation");
-    await db("recruitment_evidence?document_id=eq."+encodeURIComponent(documentId),"PATCH",{
-      evidence_status:"officially_confirmed",
-      metadata:{approvedFields:accepted,approvedBy:actor.id,approvedAt:new Date().toISOString()}
-    },"return=minimal");
+    const approvedAt = new Date().toISOString();
+    for (const [key, evidence] of Object.entries(evidenceForField)) {
+      const previousMetadata = evidence.metadata && typeof evidence.metadata === "object" ? evidence.metadata : {};
+      const approvedFields = Array.isArray(previousMetadata.approvedFields) ? previousMetadata.approvedFields : [];
+      await db("recruitment_evidence?id=eq."+encodeURIComponent(evidence.id),"PATCH",{
+        evidence_status:"officially_confirmed",
+        metadata:{...previousMetadata,approvedFields:[...new Set([...approvedFields,key])],approvedBy:actor.id,approvedAt}
+      },"return=minimal");
+    }
     return NextResponse.json({approved:true,document:Array.isArray(updated)?updated[0]:updated,approvedFields:accepted});
   } catch (error) {
     return NextResponse.json({error:error instanceof Error?error.message:"Could not approve recruitment evidence."},{status:503});
