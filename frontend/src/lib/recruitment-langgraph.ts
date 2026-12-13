@@ -60,9 +60,9 @@ function classifySignals(text: string): string[] {
 
 function deriveCycleKey(engineKey: string, title: string, url: string, text: string): string | null {
   const corpus = title + " " + url + " " + text.slice(0, 16000);
-  const notice = corpus.match(/\\b(?:CEN|Advt\\.?|Advertisement\\s*No\\.?|Notification\\s*No\\.?|Notice\\s*No\\.?)\\s*[:#-]?\\s*([A-Z0-9./-]{2,30})/i);
+  const notice = corpus.match(/\b(?:CEN|Advt\.?|Advertisement\s*No\.?|Notification\s*No\.?|Notice\s*No\.?)\s*[:#-]?\s*([A-Z0-9./-]{2,30})/i);
   if (notice?.[1]) return engineKey + ":" + notice[1].replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
-  const year = corpus.match(/\\b(20\\d{2})\\b/);
+  const year = corpus.match(/\b(20\d{2})\b/);
   if (year && /(recruit|vacan|application|notification|advert|session|exam|admission)/i.test(corpus)) {
     return engineKey + ":" + year[1];
   }
@@ -103,7 +103,11 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
   const finalUrl = response.url || url;
   if (new URL(finalUrl).hostname.toLowerCase() !== new URL(url).hostname.toLowerCase()) throw new Error("Official source redirected outside the requested host.");
   const type = response.headers.get("content-type") || "";
-  if (/pdf/i.test(type) || /\.pdf(?:$|[?#])/i.test(finalUrl)) return {text:"Official PDF notice is available at this URL. Review the original PDF for all dates, eligibility and conditions.",links:[]};
+  if (/pdf/i.test(type) || /\\.pdf(?:$|[?#])/i.test(finalUrl)) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const extracted = await extractOfficialPdfText(bytes);
+    return {text:extracted.text,links:[]};
+  }
   const html = (await response.text()).slice(0, 1_500_000);
   const text = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\s+/g," ").trim();
   return {text,links:extractLinks(html,finalUrl)};
