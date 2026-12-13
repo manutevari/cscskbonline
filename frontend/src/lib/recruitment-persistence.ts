@@ -67,15 +67,18 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
-      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash&limit=1", "GET");
+      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates&limit=1", "GET");
       const existing = Array.isArray(existingRows) ? existingRows[0] : null;
       const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
-      const nextVerificationStatus = unchangedVerified ? "verified" : "pending_review";
-      const candidateDates = Object.fromEntries([
+      const nextVerificationStatus = existing?.verification_status === "verified" ? "verified" : "pending_review";
+      const extractedCandidateDates = Object.fromEntries([
         ["start", extracted.formStartDate], ["last", extracted.lastDate],
         ["correction", extracted.correctionDate], ["examDate", extracted.examDate],
         ["admit", extracted.admitCardDate], ["result", extracted.resultDate],
       ].map(([key, value]) => [key, cleanDate(value as string | null | undefined)]).filter(([, value]) => value !== null));
+      const existingDates = existing?.candidate_dates && typeof existing.candidate_dates === "object" ? existing.candidate_dates : {};
+      // Preserve every previously stored value. Discovery may fill empty fields but cannot overwrite verified values.
+      const candidateDates = { ...extractedCandidateDates, ...existingDates };
       const documentRows = await rest(
         "recruitment_documents?on_conflict=source_url",
         "POST",
@@ -108,7 +111,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         source_title: notice.title, source_type: "official_primary",
         evidence_status: "pending_review", excerpt: fullText.slice(0,1800),
         retrieved_at: notice.retrievedAt, content_hash: contentHash,
-        metadata: { engineKey: notice.engineKey, sourceScore: notice.sourceScore, candidateDates, signals: notice.signals || [] }
+        metadata: { engineKey: notice.engineKey, cycleKey: notice.cycleKey || null, fieldEvidence: notice.fieldEvidence || {}, sourceScore: notice.sourceScore, candidateDates: extractedCandidateDates, signals: notice.signals || [] }
       },"return=minimal");
       const eventFingerprint = sha(`discovery|${documentId}|${contentHash}`);
       const events = await rest("recruitment_events?on_conflict=fingerprint","POST",{
