@@ -1,0 +1,116 @@
+import { NextRequest, NextResponse } from "next/server";
+import { authenticateMarketingActor, unauthorized } from "@/lib/marketing-auth";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const OFFICIAL_DOMAINS = [
+  "ssc.gov.in","uppsc.up.nic.in","uppsc.up.gov.in","upsssc.gov.in","uppbpb.gov.in",
+  "rrbapply.gov.in","rrbcdg.gov.in","upessc.up.gov.in","apply.upessc.org","nta.ac.in",
+  "ctet.nic.in","cbse.gov.in","nielit.gov.in","upsc.gov.in","ibps.in","sbi.co.in",
+  "rbi.org.in","joinindianarmy.nic.in","joinindiannavy.gov.in","agnipathvayu.cdac.in",
+  "upmsp.edu.in","navodaya.gov.in","licindia.in","updeled.gov.in","allahabadhighcourt.in",
+  "cpct.mp.gov.in","rkcl.in"
+];
+const DATE_KEYS = ["start","last","correction","examDate","admit","result"] as const;
+type DateKey = typeof DATE_KEYS[number];
+
+function officialUrl(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && OFFICIAL_DOMAINS.some(domain => url.hostname === domain || url.hostname.endsWith("." + domain));
+  } catch { return false; }
+}
+function validDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === value;
+}
+function config() {
+  const base = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!base || !key) throw new Error("Supabase server credentials are not configured.");
+  return { base: base.replace(/\\/$/, ""), key };
+}
+async function db(path: string, method = "GET", body?: unknown, prefer = "return=representation") {
+  const {base,key} = config();
+  const response = await fetch(base + "/rest/v1/" + path, {
+    method,
+    headers: { apikey:key, Authorization:"Bearer "+key, "Content-Type":"application/json", Prefer:prefer },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache:"no-store", signal:AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw new Error("Recruitment review database request failed ("+response.status+"): "+(await response.text()).slice(0,350));
+  return response.status === 204 ? null : response.json();
+}
+
+export async function GET(request: NextRequest) {
+  const actor = authenticateMarketingActor(request);
+  if (!actor || actor.role !== "owner_admin") return unauthorized();
+  try {
+    const rows = await db("recruitment_documents?select=id,title,organization,engine_key,exam_key,cycle_key,source_url,source_domain,candidate_dates,verification_status,last_seen_at,content_hash&verification_status=in.(pending_review,conflicting,discovery_lead)&order=last_seen_at.desc&limit=100");
+    const documents = Array.isArray(rows) ? rows : [];
+    const ids = documents.map((row:any)=>row.id).filter(Boolean);
+    let evidence:any[] = [];
+    if (ids.length) {
+      const params = new URLSearchParams({select:"document_id,source_url,source_title,evidence_status,excerpt,retrieved_at,metadata",document_id:"in.("+ids.join(",")+")",order:"retrieved_at.desc",limit:"500"});
+      const found = await db("recruitment_evidence?"+params.toString());
+      evidence = Array.isArray(found) ? found : [];
+    }
+    return NextResponse.json({documents,evidence,count:documents.length},{headers:{"Cache-Control":"no-store"}});
+  } catch (error) {
+    return NextResponse.json({error:error instanceof Error?error.message:"Could not load review queue."},{status:503});
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const actor = authenticateMarketingActor(request);
+  if (!actor || actor.role !== "owner_admin") return unauthorized();
+  try {
+    const body = await request.json();
+    const documentId = typeof body.documentId === "string" ? body.documentId : "";
+    const examKey = typeof body.examKey === "string" ? body.examKey.trim() : "";
+    const cycleKey = typeof body.cycleKey === "string" && body.cycleKey.trim() ? body.cycleKey.trim() : null;
+    const approved = body.fields && typeof body.fields === "object" && !Array.isArray(body.fields) ? body.fields : {};
+    if (!/^[0-9a-f-]{36}$/i.test(documentId) || !/^[a-z0-9-]{2,80}$/.test(examKey) || (cycleKey && !/^[a-z0-9:-]{2,100}$/i.test(cycleKey))) {
+      return NextResponse.json({error:"Valid documentId, examKey and optional cycleKey are required."},{status:400});
+    }
+    const currentRows = await db("recruitment_documents?id=eq."+encodeURIComponent(documentId)+"&select=id,source_url,source_domain,candidate_dates,verification_status,engine_key&limit=1");
+    const current = Array.isArray(currentRows) ? currentRows[0] : null;
+    if (!current || !officialUrl(current.source_url)) return NextResponse.json({error:"Document not found or source is not on the official-domain allowlist."},{status:404});
+    if (!["pending_review","conflicting","discovery_lead","verified"].includes(current.verification_status)) return NextResponse.json({error:"This document cannot be reviewed in its current state."},{status:409});
+    const prior = current.candidate_dates && typeof current.candidate_dates === "object" ? current.candidate_dates : {};
+    const nextDates:Record<string,string> = {...prior};
+    const accepted: string[] = [];
+    for (const key of DATE_KEYS) {
+      if (approved[key] === undefined) continue;
+      if (!validDate(approved[key])) return NextResponse.json({error:"Invalid ISO date for "+key+"."},{status:400});
+      nextDates[key] = approved[key];
+      accepted.push(key);
+    }
+    if (!accepted.length) return NextResponse.json({error:"Provide at least one date field to approve."},{status:400});
+    const evParams = new URLSearchParams({select:"id,metadata,source_url",document_id:"eq."+documentId,evidence_status:"in.(pending_review,officially_confirmed)",order:"retrieved_at.desc",limit:"100"});
+    const evidenceRows = await db("recruitment_evidence?"+evParams.toString());
+    const matchingEvidence = (Array.isArray(evidenceRows)?evidenceRows:[]).some((e:any)=>{
+      if (!officialUrl(e.source_url)) return false;
+      const fields = e.metadata?.fieldEvidence || {};
+      return accepted.every(key => {
+        const aliases:Record<string,string[]> = {start:["formStartDate","start"],last:["lastDate","last"],correction:["correctionDate","correction"],examDate:["examDate"],admit:["admitCardDate","admit"],result:["resultDate","result"]};
+        return aliases[key].some(alias => fields[alias]?.value === nextDates[key] && fields[alias]?.sourceUrl === e.source_url);
+      });
+    });
+    if (!matchingEvidence) return NextResponse.json({error:"Approval blocked: each approved date must match stored field-level evidence from an allowlisted official source."},{status:422});
+    const updated = await db("recruitment_documents?id=eq."+encodeURIComponent(documentId),"PATCH",{
+      exam_key:examKey,cycle_key:cycleKey,candidate_dates:nextDates,verification_status:"verified",
+      verified_at:new Date().toISOString(),verified_by:actor.id,updated_at:new Date().toISOString()
+    },"return=representation");
+    await db("recruitment_evidence?document_id=eq."+encodeURIComponent(documentId),"PATCH",{
+      evidence_status:"officially_confirmed",
+      metadata:{approvedFields:accepted,approvedBy:actor.id,approvedAt:new Date().toISOString()}
+    },"return=minimal");
+    return NextResponse.json({approved:true,document:Array.isArray(updated)?updated[0]:updated,approvedFields:accepted});
+  } catch (error) {
+    return NextResponse.json({error:error instanceof Error?error.message:"Could not approve recruitment evidence."},{status:503});
+  }
+}
