@@ -31,13 +31,13 @@ function evidenceDate(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const text = value.trim();
   if (validDate(text)) return text;
-  const isoLike = text.match(/^(\\d{1,2})[./-](\\d{1,2})[./-](\\d{4})$/);
+  const isoLike = text.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
   if (isoLike) {
     const [, day, month, year] = isoLike;
     const d = new Date(Date.UTC(Number(year), Number(month)-1, Number(day)));
     return d.getUTCFullYear()===Number(year) && d.getUTCMonth()===Number(month)-1 && d.getUTCDate()===Number(day) ? d.toISOString().slice(0,10) : null;
   }
-  const named = text.match(/^(\\d{1,2})\\s+([A-Za-z]{3,9})\\s+(\\d{4})$/);
+  const named = text.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})$/);
   if (named) {
     const months=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
     const month=months.indexOf(named[2].slice(0,3).toLowerCase());
