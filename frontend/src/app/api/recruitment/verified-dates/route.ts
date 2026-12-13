@@ -35,7 +35,7 @@ async function readDatabaseRecords() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !key) return null;
   const url = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_documents");
-  url.searchParams.set("select", "organization,candidate_dates,source_url,verification_status");
+  url.searchParams.set("select", "organization,engine_key,candidate_dates,source_url,verification_status,verified_at");
   url.searchParams.set("verification_status", "eq.verified");
   url.searchParams.set("order", "verified_at.desc");
   url.searchParams.set("limit", "500");
