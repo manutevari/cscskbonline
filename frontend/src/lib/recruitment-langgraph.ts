@@ -61,10 +61,11 @@ function classifySignals(text: string): string[] {
 function deriveCycleKey(engineKey: string, title: string, url: string, text: string): string | null {
   const corpus = title + " " + url + " " + text.slice(0, 16000);
   const notice = corpus.match(/\b(?:CEN|Advt\.?|Advertisement\s*No\.?|Notification\s*No\.?|Notice\s*No\.?)\s*[:#-]?\s*([A-Z0-9./-]{2,30})/i);
-  if (notice?.[1]) return engineKey + ":" + notice[1].replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
+  if (notice?.[1]) return engineKey + ":advt:" + notice[1].replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
   const year = corpus.match(/\b(20\d{2})\b/);
-  if (year && /(recruit|vacan|application|notification|advert|session|exam|admission)/i.test(corpus)) {
-    return engineKey + ":" + year[1];
+  const titleSlug = title.toLowerCase().replace(/\.pdf$/i, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
+  if (year && titleSlug.length >= 4 && !/official-portal|home-page|recruitment-portal/.test(titleSlug)) {
+    return engineKey + ":year:" + year[1] + ":" + titleSlug;
   }
   return null;
 }
@@ -74,14 +75,16 @@ function buildFieldEvidence(text: string, fields: Record<string, string | null>,
   for (const [field, value] of Object.entries(fields)) {
     if (!value) continue;
     const index = text.toLowerCase().indexOf(value.toLowerCase());
+    if (index < 0) continue;
     evidence[field] = {
       value,
-      excerpt: index >= 0 ? text.slice(Math.max(0, index - 180), Math.min(text.length, index + value.length + 180)) : "",
+      excerpt: text.slice(Math.max(0, index - 180), Math.min(text.length, index + value.length + 180)),
       sourceUrl,
     };
   }
   return evidence;
 }
+
 function extractLinks(html: string, baseUrl: string): string[] {
   const links: string[] = [];
   const regex = /href\s*=\s*["']([^"'#]+)["']/gi;
@@ -103,7 +106,7 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
   const finalUrl = response.url || url;
   if (new URL(finalUrl).hostname.toLowerCase() !== new URL(url).hostname.toLowerCase()) throw new Error("Official source redirected outside the requested host.");
   const type = response.headers.get("content-type") || "";
-  if (/pdf/i.test(type) || /\\.pdf(?:$|[?#])/i.test(finalUrl)) {
+  if (/pdf/i.test(type) || /\.pdf(?:$|[?#])/i.test(finalUrl)) {
     const bytes = new Uint8Array(await response.arrayBuffer());
     const extracted = await extractOfficialPdfText(bytes);
     return {text:extracted.text,links:[]};
