@@ -10,7 +10,7 @@ export type RecruitmentNotice = {
 
 export type RecruitmentFeed = {
   checkedAt: string;
-  mode: "official-portal-link-scan";
+  mode: "multi-board-official-portal-link-scan";
   disclaimer: string;
   sources: Array<{ name: string; url: string; status: "ok" | "unavailable"; noticeCount: number }>;
   notices: RecruitmentNotice[];
