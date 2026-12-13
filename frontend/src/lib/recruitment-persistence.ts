@@ -107,14 +107,37 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         }));
         await rest("recruitment_chunks?on_conflict=document_id,chunk_index","POST",rows,"resolution=merge-duplicates,return=minimal");
       }
-      await rest("recruitment_evidence","POST",{
+      const priorEvidenceRows = await rest(
+        "recruitment_evidence?document_id=eq." + encodeURIComponent(documentId) + "&source_url=eq." + encodeURIComponent(notice.url) + "&select=id,metadata,evidence_status&limit=1",
+        "GET"
+      );
+      const priorEvidence = Array.isArray(priorEvidenceRows) ? priorEvidenceRows[0] : null;
+      const priorEvidenceMetadata = priorEvidence?.metadata && typeof priorEvidence.metadata === "object" ? priorEvidence.metadata : {};
+      const priorFieldEvidence = priorEvidenceMetadata.fieldEvidence && typeof priorEvidenceMetadata.fieldEvidence === "object" ? priorEvidenceMetadata.fieldEvidence : {};
+      const mergedFieldEvidence = { ...notice.fieldEvidence, ...priorFieldEvidence };
+      const evidenceMetadata = {
+        ...priorEvidenceMetadata,
+        engineKey: notice.engineKey,
+        cycleKey: notice.cycleKey || existing?.cycle_key || null,
+        fieldEvidence: mergedFieldEvidence,
+        sourceScore: notice.sourceScore,
+        candidateDates: { ...extractedCandidateDates, ...(priorEvidenceMetadata.candidateDates || {}) },
+        signals: notice.signals || [],
+      };
+      const evidencePayload = {
         document_id: documentId, source_url: notice.url, source_domain: sourceDomain,
         exam_key: notice.engineKey, cycle_key: notice.cycleKey || existing?.cycle_key || null,
         source_title: notice.title, source_type: "official_primary",
-        evidence_status: "pending_review", excerpt: fullText.slice(0,1800),
+        evidence_status: priorEvidence?.evidence_status === "officially_confirmed" ? "officially_confirmed" : "pending_review",
+        excerpt: fullText.slice(0,1800),
         retrieved_at: notice.retrievedAt, content_hash: contentHash,
-        metadata: { engineKey: notice.engineKey, cycleKey: notice.cycleKey || null, fieldEvidence: notice.fieldEvidence || {}, sourceScore: notice.sourceScore, candidateDates: extractedCandidateDates, signals: notice.signals || [] }
-      },"return=minimal");
+        metadata: evidenceMetadata,
+      };
+      if (priorEvidence?.id) {
+        await rest("recruitment_evidence?id=eq." + encodeURIComponent(priorEvidence.id), "PATCH", evidencePayload, "return=minimal");
+      } else {
+        await rest("recruitment_evidence", "POST", evidencePayload, "return=minimal");
+      }
       const eventFingerprint = sha(`discovery|${documentId}|${contentHash}`);
       const events = await rest("recruitment_events?on_conflict=fingerprint","POST",{
         document_id: documentId, event_type: "new_discovery", fingerprint: eventFingerprint,
