@@ -83,7 +83,8 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         "recruitment_documents?on_conflict=source_url",
         "POST",
         {
-          source_url: notice.url, source_domain: sourceDomain, title: notice.title,\n          exam_key: notice.engineKey, cycle_key: notice.cycleKey || existing?.cycle_key || null,
+          source_url: notice.url, source_domain: sourceDomain, title: notice.title,
+          exam_key: notice.engineKey, cycle_key: notice.cycleKey || existing?.cycle_key || null,
           engine_key: notice.engineKey, organization: notice.examName,
           jurisdiction: notice.engineKey.includes("up") || notice.engineKey.includes("super-tet") ? "State" : "India",
           state: notice.engineKey.includes("up") || notice.engineKey.includes("super-tet") ? "Uttar Pradesh" : null,
@@ -107,7 +108,8 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         await rest("recruitment_chunks?on_conflict=document_id,chunk_index","POST",rows,"resolution=merge-duplicates,return=minimal");
       }
       await rest("recruitment_evidence","POST",{
-        document_id: documentId, source_url: notice.url, source_domain: sourceDomain,\n        exam_key: notice.engineKey, cycle_key: notice.cycleKey || existing?.cycle_key || null,
+        document_id: documentId, source_url: notice.url, source_domain: sourceDomain,
+        exam_key: notice.engineKey, cycle_key: notice.cycleKey || existing?.cycle_key || null,
         source_title: notice.title, source_type: "official_primary",
         evidence_status: "pending_review", excerpt: fullText.slice(0,1800),
         retrieved_at: notice.retrievedAt, content_hash: contentHash,
