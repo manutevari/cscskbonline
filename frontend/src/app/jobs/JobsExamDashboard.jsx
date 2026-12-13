@@ -45,6 +45,16 @@ const rowsOld = [
 {exam:"UPTET — Previous sessions",cat:"Teaching",age:"Session-specific",fee:"Historical notice",qual:"Teacher qualification",url:"https://updeled.gov.in/"},
 ];
 const cats=["All Categories","SSC","Railway","Banking","Insurance","UP","Teaching","Defence","Entrance","School","Computer","Courts"];
+const EXAM_KEY_BY_NAME = {
+ "SSC CGL":"ssc-cgl","SSC CHSL":"ssc-chsl","SSC MTS / Havaldar":"ssc-mts","SSC GD Constable":"ssc-gd","SSC CPO":"ssc-cpo","SSC Stenographer":"ssc-steno",
+ "RRB NTPC":"rrb-ntpc","RRB Group D":"rrb-group-d","RRB ALP / Technician":"rrb-alp-tech",
+ "SBI PO / Clerk":"sbi-po-clerk","IBPS PO / Clerk":"ibps-po-clerk","RBI Assistant / Grade B":"rbi-assistant-gradeb","LIC AAO / Assistant":"lic-aao",
+ "UPPSC PCS":"uppsc-pcs","UPSSSC PET":"upsssc-pet","UPSSSC Lekhpal / Junior Assistant":"upsssc-lekhpal-ja","UP Police Constable / SI":"up-police",
+ "CTET":"ctet","SuperTET / UPESSC Assistant Teacher (Urban)":"super-tet-upessc-assistant-teacher","UPTET / State TET":"uptet",
+ "PRT / TGT / PGT Recruitment":"teacher-prt-tgt-pgt","Army Agniveer / TES":"army-agniveer-tes","Navy / Agniveer":"navy-agniveer",
+ "Air Force / Agniveer Vayu":"airforce-agniveer","NDA / CDS":"nda-cds","NEET / JEE / CUET":"neet-jee-cuet",
+ "NVS / JNVST":"nvs-jnvst","UP Board / CBSE / ICSE":"school-boards","CCC / CPCT / RSCIT":"ccc-cpct-rscit","High Court / District Court":"court-recruitment"
+};
 const blank="—";
 
 export default function JobsExamDashboard(){
@@ -93,6 +103,7 @@ export default function JobsExamDashboard(){
        const next={};
        for(const record of payload.records){
          if(!record || typeof record.exam!=="string" || !record.fields || typeof record.fields!=="object") continue;
+         if(typeof record.examKey==="string" && record.examKey) next[record.examKey]=record.fields;
          next[record.exam]=record.fields;
        }
        setVerifiedDates(next);
@@ -104,7 +115,7 @@ export default function JobsExamDashboard(){
  },[]);
  const base=section==="Old"?rowsOld:rowsAll;
  const filtered=useMemo(()=>{
-   const records=base.map(r=>({...r,...(verifiedDates[r.exam]||{})})).filter(r=>(currentFilter.category==="All Categories"||r.cat===currentFilter.category)&&(!currentFilter.search.trim()||(r.exam+" "+r.cat+" "+r.qual).toLowerCase().includes(currentFilter.search.trim().toLowerCase()))&&Object.entries(activeColumnFilters).every(([key,value])=>matchesColumnFilter(r,key,value)));
+   const records=base.map(r=>({...r,examKey:EXAM_KEY_BY_NAME[r.exam]||null,...(verifiedDates[EXAM_KEY_BY_NAME[r.exam]]||verifiedDates[r.exam]||{})})).filter(r=>(currentFilter.category==="All Categories"||r.cat===currentFilter.category)&&(!currentFilter.search.trim()||(r.exam+" "+r.cat+" "+r.qual).toLowerCase().includes(currentFilter.search.trim().toLowerCase()))&&Object.entries(activeColumnFilters).every(([key,value])=>matchesColumnFilter(r,key,value)));
    if(sortBy) records.sort((a,b)=>fieldValue(a,sortBy).localeCompare(fieldValue(b,sortBy),undefined,{numeric:true,sensitivity:"base"})*(sortDirection==="asc"?1:-1));
    return records;
  },[base,currentFilter.category,currentFilter.search,verifiedDates,activeColumnFilters,sortBy,sortDirection]);
