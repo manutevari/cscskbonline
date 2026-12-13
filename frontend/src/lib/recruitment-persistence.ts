@@ -70,7 +70,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates&limit=1", "GET");
       const existing = Array.isArray(existingRows) ? existingRows[0] : null;
       const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
-      const nextVerificationStatus = existing?.verification_status === "verified" ? "verified" : "pending_review";
+      const nextVerificationStatus = unchangedVerified ? "verified" : existing?.verification_status === "verified" ? "conflicting" : "pending_review";
       const extractedCandidateDates = Object.fromEntries([
         ["start", extracted.formStartDate], ["last", extracted.lastDate],
         ["correction", extracted.correctionDate], ["examDate", extracted.examDate],
