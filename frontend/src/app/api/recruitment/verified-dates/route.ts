@@ -35,7 +35,7 @@ async function readDatabaseRecords() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !key) return null;
   const url = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_documents");
-  url.searchParams.set("select", "organization,engine_key,candidate_dates,source_url,verification_status,verified_at");
+  url.searchParams.set("select", "organization,exam_key,cycle_key,engine_key,candidate_dates,source_url,verification_status,verified_at");
   url.searchParams.set("verification_status", "eq.verified");
   url.searchParams.set("order", "verified_at.desc");
   url.searchParams.set("limit", "500");
@@ -60,7 +60,7 @@ async function readDatabaseRecords() {
       const value = row.candidate_dates?.[field];
       if (isOfficialUrl(value)) fields[field] = value;
     }
-    return Object.keys(fields).length ? [{ exam: row.organization, fields, sourceUrl: row.source_url, sourceVerifiedAt: row.verified_at || null }] : [];
+    return Object.keys(fields).length ? [{ exam: row.organization, examKey: row.exam_key || row.engine_key || null, cycleKey: row.cycle_key || null, fields, sourceUrl: row.source_url, sourceVerifiedAt: row.verified_at || null }] : [];
   });
 }
 
