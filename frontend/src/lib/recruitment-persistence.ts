@@ -67,7 +67,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
-      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates&limit=1", "GET");
+      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key&limit=1", "GET");
       const existing = Array.isArray(existingRows) ? existingRows[0] : null;
       const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
       const nextVerificationStatus = unchangedVerified ? "verified" : existing?.verification_status === "verified" ? "conflicting" : "pending_review";
@@ -83,7 +83,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         "recruitment_documents?on_conflict=source_url",
         "POST",
         {
-          source_url: notice.url, source_domain: sourceDomain, title: notice.title,
+          source_url: notice.url, source_domain: sourceDomain, title: notice.title,\n          exam_key: notice.engineKey, cycle_key: notice.cycleKey || existing?.cycle_key || null,
           engine_key: notice.engineKey, organization: notice.examName,
           jurisdiction: notice.engineKey.includes("up") || notice.engineKey.includes("super-tet") ? "State" : "India",
           state: notice.engineKey.includes("up") || notice.engineKey.includes("super-tet") ? "Uttar Pradesh" : null,
@@ -107,7 +107,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         await rest("recruitment_chunks?on_conflict=document_id,chunk_index","POST",rows,"resolution=merge-duplicates,return=minimal");
       }
       await rest("recruitment_evidence","POST",{
-        document_id: documentId, source_url: notice.url, source_domain: sourceDomain,
+        document_id: documentId, source_url: notice.url, source_domain: sourceDomain,\n        exam_key: notice.engineKey, cycle_key: notice.cycleKey || existing?.cycle_key || null,
         source_title: notice.title, source_type: "official_primary",
         evidence_status: "pending_review", excerpt: fullText.slice(0,1800),
         retrieved_at: notice.retrievedAt, content_hash: contentHash,
