@@ -40,6 +40,9 @@ create table if not exists public.recruitment_date_fields (
   )
 );
 
+create unique index if not exists recruitment_date_fields_identity_idx
+  on public.recruitment_date_fields(document_id, field_key, raw_value, evidence_id);
+
 create index if not exists recruitment_date_fields_document_idx
   on public.recruitment_date_fields(document_id, field_key, last_seen_at desc);
 
