@@ -35,7 +35,7 @@ async function readDatabaseRecords() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !key) return null;
   const url = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_documents");
-  url.searchParams.set("select", "organization,exam_key,cycle_key,engine_key,candidate_dates,source_url,verification_status,verified_at");
+  url.searchParams.set("select", "id,organization,exam_key,cycle_key,engine_key,candidate_dates,source_url,verification_status,verified_at");
   url.searchParams.set("verification_status", "eq.verified");
   url.searchParams.set("order", "verified_at.desc");
   url.searchParams.set("limit", "500");
@@ -45,21 +45,35 @@ async function readDatabaseRecords() {
   });
   if (!response.ok) throw new Error("Verified recruitment records could not be loaded from PostgreSQL.");
   const rows = await response.json();
-  return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+  const documents = Array.isArray(rows) ? rows : [];
+  if (!documents.length) return [];
+  const evidenceUrl = new URL(base.replace(/\\/$/, "") + "/rest/v1/recruitment_evidence");
+  evidenceUrl.searchParams.set("select", "document_id,metadata,evidence_status");
+  evidenceUrl.searchParams.set("document_id", "in.(" + documents.map((row: any) => row.id).filter(Boolean).join(",") + ")");
+  evidenceUrl.searchParams.set("evidence_status", "eq.officially_confirmed");
+  const evidenceResponse = await fetch(evidenceUrl, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+    cache: "no-store", signal: AbortSignal.timeout(15000)
+  });
+  if (!evidenceResponse.ok) throw new Error("Approved recruitment field evidence could not be loaded.");
+  const evidenceRows = await evidenceResponse.json();
+  const approvedByDocument = new Map<string, Set<string>>();
+  for (const evidence of Array.isArray(evidenceRows) ? evidenceRows : []) {
+    const approvedFields = evidence.metadata?.approvedFields;
+    if (typeof evidence.document_id !== "string" || !Array.isArray(approvedFields)) continue;
+    const fields = approvedByDocument.get(evidence.document_id) || new Set<string>();
+    for (const field of approvedFields) if (typeof field === "string") fields.add(field);
+    approvedByDocument.set(evidence.document_id, fields);
+  }
+  return documents.flatMap((row: any) => {
     if (typeof row.organization !== "string" || !isOfficialUrl(row.source_url)) return [];
+    const approvedFields = approvedByDocument.get(row.id) || new Set<string>();
     const fields: Record<string, string> = {};
     for (const field of DATE_FIELDS) {
       const date = row.candidate_dates?.[field];
-      if (validDate(date)) fields[field] = date;
+      if (approvedFields.has(field) && validDate(date)) fields[field] = date;
     }
-    for (const field of TEXT_FIELDS) {
-      const value = row.candidate_dates?.[field];
-      if (typeof value === "string" && value.trim().length > 0 && value.length <= 100) fields[field] = value.trim();
-    }
-    for (const field of URL_FIELDS) {
-      const value = row.candidate_dates?.[field];
-      if (isOfficialUrl(value)) fields[field] = value;
-    }
+    // Text and document links stay hidden until the review workflow supports explicit approval for them.
     return Object.keys(fields).length ? [{ exam: row.organization, examKey: row.exam_key || row.engine_key || null, cycleKey: row.cycle_key || null, fields, sourceUrl: row.source_url, sourceVerifiedAt: row.verified_at || null }] : [];
   });
 }
