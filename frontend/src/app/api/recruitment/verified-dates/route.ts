@@ -47,7 +47,7 @@ async function readDatabaseRecords() {
   const rows = await response.json();
   const documents = Array.isArray(rows) ? rows : [];
   if (!documents.length) return [];
-  const evidenceUrl = new URL(base.replace(/\\/$/, "") + "/rest/v1/recruitment_evidence");
+  const evidenceUrl = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_evidence");
   evidenceUrl.searchParams.set("select", "document_id,metadata,evidence_status");
   evidenceUrl.searchParams.set("document_id", "in.(" + documents.map((row: any) => row.id).filter(Boolean).join(",") + ")");
   evidenceUrl.searchParams.set("evidence_status", "eq.officially_confirmed");
