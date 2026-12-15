@@ -49,7 +49,7 @@ async function readDatabaseRecords() {
 
   // Prefer the normalized date-field table when its additive migration is installed.
   // A missing table keeps the legacy verified feed operational during staged rollout.
-  const dateFieldsUrl = new URL(base.replace(/\\/$/, "") + "/rest/v1/recruitment_date_fields");
+  const dateFieldsUrl = new URL((base.endsWith("/") ? base.slice(0, -1) : base) + "/rest/v1/recruitment_date_fields");
   dateFieldsUrl.searchParams.set("select", "date_id,document_id,exam_key,cycle_key,field_key,date_value,source_url,approved_at,verification_status");
   dateFieldsUrl.searchParams.set("verification_status", "eq.approved");
   dateFieldsUrl.searchParams.set("document_id", "in.(" + documents.map((row:any) => row.id).filter(Boolean).join(",") + ")");
