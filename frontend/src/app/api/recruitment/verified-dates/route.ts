@@ -46,6 +46,56 @@ async function readDatabaseRecords() {
   if (!response.ok) throw new Error("Verified recruitment records could not be loaded from PostgreSQL.");
   const rows = await response.json();
   const documents = Array.isArray(rows) ? rows : [];
+
+  // Prefer the normalized date-field table when its additive migration is installed.
+  // A missing table keeps the legacy verified feed operational during staged rollout.
+  const dateFieldsUrl = new URL(base.replace(/\\/$/, "") + "/rest/v1/recruitment_date_fields");
+  dateFieldsUrl.searchParams.set("select", "date_id,document_id,exam_key,cycle_key,field_key,date_value,source_url,approved_at,verification_status");
+  dateFieldsUrl.searchParams.set("verification_status", "eq.approved");
+  dateFieldsUrl.searchParams.set("order", "approved_at.desc");
+  dateFieldsUrl.searchParams.set("limit", "2000");
+  const dateFieldsResponse = await fetch(dateFieldsUrl, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+    cache: "no-store", signal: AbortSignal.timeout(15000)
+  });
+  if (dateFieldsResponse.ok) {
+    const dateRows = await dateFieldsResponse.json();
+    const byDocument = new Map<string, any[]>();
+    for (const field of Array.isArray(dateRows) ? dateRows : []) {
+      if (!documents.some((doc:any) => doc.id === field.document_id)) continue;
+      if (!validDate(field.date_value) || !isOfficialUrl(field.source_url)) continue;
+      const list = byDocument.get(field.document_id) || [];
+      list.push(field);
+      byDocument.set(field.document_id, list);
+    }
+    return documents.flatMap((doc:any) => {
+      if (typeof doc.organization !== "string" || !isOfficialUrl(doc.source_url)) return [];
+      const rows = byDocument.get(doc.id) || [];
+      const fields:Record<string,string> = {};
+      const dateIds:Record<string,string> = {};
+      const keys:Record<string,string> = {
+        application_start:"start", application_last_date:"last",
+        fee_payment_last_date:"feePaymentLast", correction_window_start:"correctionStart",
+        correction_window_end:"correction", admit_card_date:"admit",
+        exam_date:"examDate", result_date:"result"
+      };
+      for (const row of rows) {
+        const key = keys[row.field_key];
+        if (!key || fields[key]) continue;
+        fields[key] = row.date_value;
+        dateIds[key] = row.date_id;
+      }
+      return Object.keys(fields).length ? [{
+        exam:doc.organization, examKey:doc.exam_key || doc.engine_key || null,
+        cycleKey:doc.cycle_key || null, fields, dateIds,
+        sourceUrl:doc.source_url, sourceVerifiedAt:doc.verified_at || null
+      }] : [];
+    });
+  }
+  // Only a missing/not-yet-exposed table falls back to legacy evidence metadata.
+  if (dateFieldsResponse.status !== 404 && dateFieldsResponse.status !== 400) {
+    throw new Error("Approved recruitment date fields could not be loaded.");
+  }
   if (!documents.length) return [];
   const evidenceUrl = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_evidence");
   evidenceUrl.searchParams.set("select", "document_id,metadata,evidence_status");
