@@ -52,6 +52,7 @@ async function readDatabaseRecords() {
   const dateFieldsUrl = new URL(base.replace(/\\/$/, "") + "/rest/v1/recruitment_date_fields");
   dateFieldsUrl.searchParams.set("select", "date_id,document_id,exam_key,cycle_key,field_key,date_value,source_url,approved_at,verification_status");
   dateFieldsUrl.searchParams.set("verification_status", "eq.approved");
+  dateFieldsUrl.searchParams.set("document_id", "in.(" + documents.map((row:any) => row.id).filter(Boolean).join(",") + ")");
   dateFieldsUrl.searchParams.set("order", "approved_at.desc");
   dateFieldsUrl.searchParams.set("limit", "2000");
   const dateFieldsResponse = await fetch(dateFieldsUrl, {
