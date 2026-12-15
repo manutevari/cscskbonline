@@ -133,10 +133,58 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         retrieved_at: notice.retrievedAt, content_hash: contentHash,
         metadata: evidenceMetadata,
       };
+      let evidenceId: string | null = priorEvidence?.id || null;
       if (priorEvidence?.id) {
         await rest("recruitment_evidence?id=eq." + encodeURIComponent(priorEvidence.id), "PATCH", evidencePayload, "return=minimal");
       } else {
-        await rest("recruitment_evidence", "POST", evidencePayload, "return=minimal");
+        const insertedEvidence = await rest("recruitment_evidence", "POST", evidencePayload, "return=representation");
+        evidenceId = Array.isArray(insertedEvidence) ? insertedEvidence[0]?.id || null : insertedEvidence?.id || null;
+      }
+      if (!evidenceId) throw new Error("Evidence upsert returned no evidence ID.");
+
+      const dateFieldKeys: Record<string, string> = {
+        formStartDate: "application_start",
+        lastDate: "application_last_date",
+        correctionDate: "correction_date",
+        examDate: "exam_date",
+        admitCardDate: "admit_card_date",
+        resultDate: "result_date",
+      };
+      const pendingDateFields = Object.entries(dateFieldKeys).flatMap(([sourceKey, fieldKey]) => {
+        const source = mergedFieldEvidence[sourceKey];
+        const normalizedDate = cleanDate(source?.value || null);
+        if (!normalizedDate || normalizedDate !== extractedCandidateDates[
+          ({formStartDate:"start",lastDate:"last",correctionDate:"correction",examDate:"examDate",admitCardDate:"admit",resultDate:"result"} as Record<string,string>)[sourceKey]
+        ] || source?.sourceUrl !== notice.url) return [];
+        return [{
+          document_id: documentId,
+          evidence_id: evidenceId,
+          exam_key: notice.engineKey,
+          cycle_key: notice.cycleKey || existing?.cycle_key || null,
+          field_key: fieldKey,
+          date_value: normalizedDate,
+          raw_value: String(source.value),
+          source_url: notice.url,
+          source_excerpt: typeof source.excerpt === "string" ? source.excerpt.slice(0,1000) : fullText.slice(0,1000),
+          source_content_hash: contentHash,
+          verification_status: "pending_review",
+          last_seen_at: notice.retrievedAt,
+          updated_at: new Date().toISOString(),
+        }];
+      });
+      if (pendingDateFields.length) {
+        // Ignore duplicates so rediscovery never downgrades an already approved date field.
+        try {
+          await rest(
+            "recruitment_date_fields?on_conflict=document_id,field_key,raw_value,evidence_id",
+            "POST", pendingDateFields,
+            "resolution=ignore-duplicates,return=minimal"
+          );
+        } catch (dateFieldError) {
+          const message = dateFieldError instanceof Error ? dateFieldError.message : String(dateFieldError);
+          if (!/recruitment_date_fields|42P01|schema cache|404/i.test(message)) throw dateFieldError;
+          failures.push(`${notice.engineKey}: date-field table is not installed yet; discovery record retained in legacy tables.`);
+        }
       }
       const eventFingerprint = sha(`discovery|${documentId}|${contentHash}`);
       const events = await rest("recruitment_events?on_conflict=fingerprint","POST",{
