@@ -46,6 +46,7 @@ async function readDatabaseRecords() {
   if (!response.ok) throw new Error("Verified recruitment records could not be loaded from PostgreSQL.");
   const rows = await response.json();
   const documents = Array.isArray(rows) ? rows : [];
+  if (!documents.length) return [];
 
   // Prefer the normalized date-field table when its additive migration is installed.
   // A missing table keeps the legacy verified feed operational during staged rollout.
