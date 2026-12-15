@@ -124,10 +124,6 @@ export async function POST(request: NextRequest) {
       if (!match) return NextResponse.json({error:"Approval blocked: "+key+" has no matching field-level evidence from an allowlisted official source."},{status:422});
       evidenceForField[key] = match;
     }
-    const updated = await db("recruitment_documents?id=eq."+encodeURIComponent(documentId),"PATCH",{
-      exam_key:examKey,cycle_key:cycleKey,candidate_dates:nextDates,verification_status:"verified",
-      verified_at:new Date().toISOString(),verified_by:actor.id,updated_at:new Date().toISOString()
-    },"return=representation");
     const approvedAt = new Date().toISOString();
     for (const [key, evidence] of Object.entries(evidenceForField)) {
       const previousMetadata = evidence.metadata && typeof evidence.metadata === "object" ? evidence.metadata : {};
@@ -168,6 +164,18 @@ export async function POST(request: NextRequest) {
     const savedDateRows = Array.isArray(dateRows) ? dateRows : [];
     if (savedDateRows.length !== fieldRows.length) {
       throw new Error("Date field approval did not return all stable date IDs.");
+    }
+    const updated = await db("recruitment_documents?id=eq."+encodeURIComponent(documentId),"PATCH",{
+      exam_key:examKey,cycle_key:cycleKey,candidate_dates:nextDates,verification_status:"verified",
+      verified_at:approvedAt,verified_by:actor.id,updated_at:approvedAt
+    },"return=representation");
+    for (const [key, evidence] of Object.entries(evidenceForField)) {
+      const previousMetadata = evidence.metadata && typeof evidence.metadata === "object" ? evidence.metadata : {};
+      const approvedFields = Array.isArray(previousMetadata.approvedFields) ? previousMetadata.approvedFields : [];
+      await db("recruitment_evidence?id=eq."+encodeURIComponent(evidence.id),"PATCH",{
+        evidence_status:"officially_confirmed",
+        metadata:{...previousMetadata,approvedFields:[...new Set([...approvedFields,key])],approvedBy:actor.id,approvedAt}
+      },"return=minimal");
     }
     return NextResponse.json({
       approved:true, document:Array.isArray(updated)?updated[0]:updated,
