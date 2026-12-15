@@ -137,7 +137,43 @@ export async function POST(request: NextRequest) {
         metadata:{...previousMetadata,approvedFields:[...new Set([...approvedFields,key])],approvedBy:actor.id,approvedAt}
       },"return=minimal");
     }
-    return NextResponse.json({approved:true,document:Array.isArray(updated)?updated[0]:updated,approvedFields:accepted});
+    const fieldKeys: Record<string,string> = {
+      start:"application_start", last:"application_last_date",
+      correction:"correction_window_end", examDate:"exam_date",
+      admit:"admit_card_date", result:"result_date"
+    };
+    const fieldRows = accepted.map(key => {
+      const evidence = evidenceForField[key];
+      const fieldEvidence = evidence.metadata?.fieldEvidence || {};
+      const alias = aliases[key].find(name => evidenceDate(fieldEvidence[name]?.value) === nextDates[key])!;
+      const source = fieldEvidence[alias];
+      return {
+        document_id: documentId, evidence_id: evidence.id,
+        exam_key: examKey, cycle_key: cycleKey,
+        field_key: fieldKeys[key], date_value: nextDates[key],
+        raw_value: String(source.value),
+        source_url: evidence.source_url,
+        source_excerpt: typeof source.excerpt === "string" ? source.excerpt.slice(0,1000) : evidence.excerpt || "",
+        source_content_hash: evidence.metadata?.contentHash || null,
+        verification_status: "approved", approved_by: actor.id,
+        approved_at: approvedAt, last_seen_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+    });
+    const dateRows = await db(
+      "recruitment_date_fields?on_conflict=document_id,field_key,raw_value,evidence_id",
+      "POST", fieldRows,
+      "resolution=merge-duplicates,return=representation"
+    );
+    const savedDateRows = Array.isArray(dateRows) ? dateRows : [];
+    if (savedDateRows.length !== fieldRows.length) {
+      throw new Error("Date field approval did not return all stable date IDs.");
+    }
+    return NextResponse.json({
+      approved:true, document:Array.isArray(updated)?updated[0]:updated,
+      approvedFields:accepted,
+      dateFields:savedDateRows.map((row:any)=>({dateId:row.date_id,fieldKey:row.field_key,date:row.date_value,status:row.verification_status}))
+    });
   } catch (error) {
     return NextResponse.json({error:error instanceof Error?error.message:"Could not approve recruitment evidence."},{status:503});
   }
