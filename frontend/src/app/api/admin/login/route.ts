@@ -42,7 +42,10 @@ export async function POST(request: NextRequest) {
     const rows = await db(`${TABLE}?id=eq.1&select=password_hash,must_change_password,recovery_code_hash&limit=1`);
     if (!rows.length) {
       const setupKey = String(body.setupKey || "");
-      if (password !== "admin" || !setupKey || setupKey !== process.env.CSCSKB_APPOINTMENT_ADMIN_SETUP_KEY) {
+      const expectedSetupKey = Buffer.from(process.env.CSCSKB_APPOINTMENT_ADMIN_SETUP_KEY || "");
+      const suppliedSetupKey = Buffer.from(setupKey);
+      const validSetupKey = expectedSetupKey.length > 0 && expectedSetupKey.length === suppliedSetupKey.length && timingSafeEqual(expectedSetupKey, suppliedSetupKey);
+      if (password !== "admin" || !validSetupKey) {
         return NextResponse.json({ error: "First-time setup requires admin/admin and the private setup key." }, { status: 401 });
       }
       const recoveryCode = randomBytes(18).toString("hex").toUpperCase().match(/.{1,6}/g)!.join("-");
