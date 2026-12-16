@@ -75,7 +75,18 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
   const finalUrl = response.url || url;
   if (new URL(finalUrl).hostname.toLowerCase() !== new URL(url).hostname.toLowerCase()) throw new Error("Official source redirected outside the requested host.");
   const type = response.headers.get("content-type") || "";
-  if (/pdf/i.test(type) || /\.pdf(?:$|[?#])/i.test(finalUrl)) return {text:"Official PDF notice is available at this URL. Review the original PDF for all dates, eligibility and conditions.",links:[]};
+  if (/pdf/i.test(type) || /\\.pdf(?:$|[?#])/i.test(finalUrl)) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const document = await pdfjs.getDocument({ data: bytes, useSystemFonts: true }).promise;
+    const pages: string[] = [];
+    for (let pageNumber = 1; pageNumber <= Math.min(document.numPages, 120); pageNumber++) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      pages.push(content.items.map((item: any) => typeof item.str === "string" ? item.str : "").join(" "));
+    }
+    return { text: pages.join("\\n\\n").slice(0, 1_500_000), links: [] };
+  }
   const html = (await response.text()).slice(0, 1_500_000);
   const text = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\s+/g," ").trim();
   return {text,links:extractLinks(html,finalUrl)};
@@ -136,10 +147,10 @@ const graph = new StateGraph(State)
       errors: result.error ? [state.engine.key + ": " + result.error] : [],
     };
   })
-  .addNode("post_create_prepare", async (state) => ({
+  .addNode("post_create_prepare", async () => ({
+    // Discovery results already enter pendingReview at run_engine. Avoid duplicating
+    // reducer-accumulated items here; public publishing remains gated by owner review.
     completedAt: new Date().toISOString(),
-    // Post Create is deliberately a review queue until the real Supabase schema is verified.
-    pendingReview: state.notices.filter(n => n.status === "discovery_lead").map(n => ({ ...n, status: "pending_review" as const })),
   }))
   .addEdge(START, "initialize")
   .addConditionalEdges("initialize", (state) =>
