@@ -55,7 +55,30 @@ export default function AppointmentAdminPage() {
     finally { setLoading(false); }
   }
 
-  async function saveNewPassword(event: FormEvent) {\n    event.preventDefault(); setError("");\n    if (newPassword !== confirmPassword) { setError("Passwords do not match."); return; }\n    setLoading(true);\n    try { const response = await fetch(mode === "forgot" ? "/api/admin/reset-password" : "/api/admin/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(mode === "forgot" ? { recoveryCode, newPassword } : { newPassword }) }); const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Could not save password."); setFirstRecoveryCode(""); setRecoveryCode(""); setNewPassword(""); setConfirmPassword(""); setLoggedIn(true); setMode("login"); setNotice("Password saved. Admin dashboard unlocked."); } catch (e) { setError(e instanceof Error ? e.message : "Could not save password."); } finally { setLoading(false); }\n  }\n\n  async function updateStatus(id: string, nextStatus: Appointment["status"]) {
+  async function saveNewPassword(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    if (newPassword !== confirmPassword) { setError("Passwords do not match."); return; }
+    setLoading(true);
+    try {
+      const response = await fetch(mode === "forgot" ? "/api/admin/reset-password" : "/api/admin/password", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(mode === "forgot" ? { recoveryCode, newPassword } : { newPassword }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Could not save password.");
+      setFirstRecoveryCode(payload.recoveryCode || "");
+      setRecoveryCode("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setMode("setup");
+      setLoggedIn(true);
+      setNotice("Password saved. Admin dashboard unlocked.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save password."); }
+    finally { setLoading(false); }
+  }
+
+  async function updateStatus(id: string, nextStatus: Appointment["status"]) {
     setError(""); setNotice("");
     try {
       const response = await fetch("/api/admin/appointments", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status: nextStatus }) });
@@ -94,7 +117,7 @@ export default function AppointmentAdminPage() {
         {mode === "login" && <form onSubmit={login} style={{ display: "grid", gap: 14 }}>
           <label style={styles.label}>Username<input value="admin" readOnly style={styles.input} /></label>
           <label style={styles.label}>Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required style={styles.input} /></label>
-          {!password && <label style={styles.label}>First-time setup key (only for initial setup)<input type="password" autoComplete="off" value={setupKey} onChange={e => setSetupKey(e.target.value)} style={styles.input} /></label>}
+          <label style={styles.label}>First-time setup key (only needed before the admin account is initialized)<input type="password" autoComplete="off" value={setupKey} onChange={e => setSetupKey(e.target.value)} style={styles.input} /></label>
           <button disabled={loading} style={styles.primary}>{loading ? "Please wait…" : "Log in"}</button>
         </form>}
         {mode !== "login" && <form onSubmit={saveNewPassword} style={{ display: "grid", gap: 14 }}>
