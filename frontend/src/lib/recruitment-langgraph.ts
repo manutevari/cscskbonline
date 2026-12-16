@@ -2,11 +2,14 @@ import { Annotation, Send, StateGraph, START, END } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
 import { RECRUITMENT_ENGINES, type RecruitmentEngine } from "@/lib/recruitment-engines";
 import { chunkNotice, type NoticeChunk } from "@/lib/recruitment-rag";
+import { extractOfficialPdfText } from "@/lib/recruitment-pdf";
 
 export type NoticeEvidence = {
   engineKey: string; examName: string; title: string; url: string; domain: string;
   text: string; chunks: NoticeChunk[]; retrievedAt: string; dates: Record<string, string | null>;
   status: "discovery_lead" | "pending_review"; sourceScore: number | null; signals?: string[];
+  cycleKey: string | null;
+  fieldEvidence: Record<string, { value: string; excerpt: string; sourceUrl: string }>;
 };
 type EngineResult = { engineKey: string; notices: NoticeEvidence[]; error?: string };
 type RecruitmentState = {
@@ -54,6 +57,34 @@ const SIGNALS = [
 function classifySignals(text: string): string[] {
   return SIGNALS.filter(([,pattern]) => (pattern as RegExp).test(text)).map(([name]) => name as string);
 }
+
+function deriveCycleKey(engineKey: string, title: string, url: string, text: string): string | null {
+  const corpus = title + " " + url + " " + text.slice(0, 16000);
+  const notice = corpus.match(/\b(?:CEN|Advt\.?|Advertisement\s*No\.?|Notification\s*No\.?|Notice\s*No\.?)\s*[:#-]?\s*([A-Z0-9./-]{2,30})/i);
+  if (notice?.[1]) return engineKey + ":advt:" + notice[1].replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
+  const year = corpus.match(/\b(20\d{2})\b/);
+  const titleSlug = title.toLowerCase().replace(/\.pdf$/i, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
+  if (year && titleSlug.length >= 4 && !/official-portal|home-page|recruitment-portal/.test(titleSlug)) {
+    return engineKey + ":year:" + year[1] + ":" + titleSlug;
+  }
+  return null;
+}
+
+function buildFieldEvidence(text: string, fields: Record<string, string | null>, sourceUrl: string) {
+  const evidence: Record<string, { value: string; excerpt: string; sourceUrl: string }> = {};
+  for (const [field, value] of Object.entries(fields)) {
+    if (!value) continue;
+    const index = text.toLowerCase().indexOf(value.toLowerCase());
+    if (index < 0) continue;
+    evidence[field] = {
+      value,
+      excerpt: text.slice(Math.max(0, index - 180), Math.min(text.length, index + value.length + 180)),
+      sourceUrl,
+    };
+  }
+  return evidence;
+}
+
 function extractLinks(html: string, baseUrl: string): string[] {
   const links: string[] = [];
   const regex = /href\s*=\s*["']([^"'#]+)["']/gi;
@@ -75,7 +106,11 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
   const finalUrl = response.url || url;
   if (new URL(finalUrl).hostname.toLowerCase() !== new URL(url).hostname.toLowerCase()) throw new Error("Official source redirected outside the requested host.");
   const type = response.headers.get("content-type") || "";
-  if (/pdf/i.test(type) || /\.pdf(?:$|[?#])/i.test(finalUrl)) return {text:"Official PDF notice is available at this URL. Review the original PDF for all dates, eligibility and conditions.",links:[]};
+  if (/pdf/i.test(type) || /\.pdf(?:$|[?#])/i.test(finalUrl)) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const extracted = await extractOfficialPdfText(bytes);
+    return {text:extracted.text,links:[]};
+  }
   const html = (await response.text()).slice(0, 1_500_000);
   const text = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\s+/g," ").trim();
   return {text,links:extractLinks(html,finalUrl)};
@@ -118,8 +153,10 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
     const chunks=chunkNotice(body,{noticeId:item.url,engineKey:engine.key,title,sourceUrl:item.url,sourceDomain:domain,retrievedAt:now});
     notices.push({
       engineKey:engine.key,examName:engine.label,title,url:item.url,domain,
-      text:body.slice(0,12000),chunks,retrievedAt:now,dates:extractFields(body),
+      text:body.slice(0,120000),chunks,retrievedAt:now,dates:extractFields(body),
       status:"discovery_lead",sourceScore:null,signals:classifySignals(title+" "+body),
+      cycleKey:deriveCycleKey(engine.key,title,item.url,body),
+      fieldEvidence:buildFieldEvidence(body,extractFields(body),item.url),
     });
   }
   return {engineKey:engine.key,notices,error:failures.length?failures.slice(0,2).join("; "):undefined};

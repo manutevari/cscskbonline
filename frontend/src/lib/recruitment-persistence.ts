@@ -67,20 +67,24 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
-      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash&limit=1", "GET");
+      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key&limit=1", "GET");
       const existing = Array.isArray(existingRows) ? existingRows[0] : null;
       const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
-      const nextVerificationStatus = unchangedVerified ? "verified" : "pending_review";
-      const candidateDates = Object.fromEntries([
+      const nextVerificationStatus = unchangedVerified ? "verified" : existing?.verification_status === "verified" ? "conflicting" : "pending_review";
+      const extractedCandidateDates = Object.fromEntries([
         ["start", extracted.formStartDate], ["last", extracted.lastDate],
         ["correction", extracted.correctionDate], ["examDate", extracted.examDate],
         ["admit", extracted.admitCardDate], ["result", extracted.resultDate],
       ].map(([key, value]) => [key, cleanDate(value as string | null | undefined)]).filter(([, value]) => value !== null));
+      const existingDates = existing?.candidate_dates && typeof existing.candidate_dates === "object" ? existing.candidate_dates : {};
+      // Preserve every previously stored value. Discovery may fill empty fields but cannot overwrite verified values.
+      const candidateDates = { ...extractedCandidateDates, ...existingDates };
       const documentRows = await rest(
         "recruitment_documents?on_conflict=source_url",
         "POST",
         {
           source_url: notice.url, source_domain: sourceDomain, title: notice.title,
+          exam_key: notice.engineKey, cycle_key: notice.cycleKey || existing?.cycle_key || null,
           engine_key: notice.engineKey, organization: notice.examName,
           jurisdiction: notice.engineKey.includes("up") || notice.engineKey.includes("super-tet") ? "State" : "India",
           state: notice.engineKey.includes("up") || notice.engineKey.includes("super-tet") ? "Uttar Pradesh" : null,
@@ -103,13 +107,85 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         }));
         await rest("recruitment_chunks?on_conflict=document_id,chunk_index","POST",rows,"resolution=merge-duplicates,return=minimal");
       }
-      await rest("recruitment_evidence","POST",{
+      const priorEvidenceRows = await rest(
+        "recruitment_evidence?document_id=eq." + encodeURIComponent(documentId) + "&source_url=eq." + encodeURIComponent(notice.url) + "&select=id,metadata,evidence_status&limit=1",
+        "GET"
+      );
+      const priorEvidence = Array.isArray(priorEvidenceRows) ? priorEvidenceRows[0] : null;
+      const priorEvidenceMetadata = priorEvidence?.metadata && typeof priorEvidence.metadata === "object" ? priorEvidence.metadata : {};
+      const priorFieldEvidence = priorEvidenceMetadata.fieldEvidence && typeof priorEvidenceMetadata.fieldEvidence === "object" ? priorEvidenceMetadata.fieldEvidence : {};
+      const mergedFieldEvidence = { ...notice.fieldEvidence, ...priorFieldEvidence };
+      const evidenceMetadata = {
+        ...priorEvidenceMetadata,
+        engineKey: notice.engineKey,
+        cycleKey: notice.cycleKey || existing?.cycle_key || null,
+        fieldEvidence: mergedFieldEvidence,
+        sourceScore: notice.sourceScore,
+        candidateDates: { ...extractedCandidateDates, ...(priorEvidenceMetadata.candidateDates || {}) },
+        signals: notice.signals || [],
+      };
+      const evidencePayload = {
         document_id: documentId, source_url: notice.url, source_domain: sourceDomain,
+        exam_key: notice.engineKey, cycle_key: notice.cycleKey || existing?.cycle_key || null,
         source_title: notice.title, source_type: "official_primary",
-        evidence_status: "pending_review", excerpt: fullText.slice(0,1800),
+        evidence_status: priorEvidence?.evidence_status === "officially_confirmed" ? "officially_confirmed" : "pending_review",
+        excerpt: fullText.slice(0,1800),
         retrieved_at: notice.retrievedAt, content_hash: contentHash,
-        metadata: { engineKey: notice.engineKey, sourceScore: notice.sourceScore, candidateDates, signals: notice.signals || [] }
-      },"return=minimal");
+        metadata: evidenceMetadata,
+      };
+      let evidenceId: string | null = priorEvidence?.id || null;
+      if (priorEvidence?.id) {
+        await rest("recruitment_evidence?id=eq." + encodeURIComponent(priorEvidence.id), "PATCH", evidencePayload, "return=minimal");
+      } else {
+        const insertedEvidence = await rest("recruitment_evidence", "POST", evidencePayload, "return=representation");
+        evidenceId = Array.isArray(insertedEvidence) ? insertedEvidence[0]?.id || null : insertedEvidence?.id || null;
+      }
+      if (!evidenceId) throw new Error("Evidence upsert returned no evidence ID.");
+
+      const dateFieldKeys: Record<string, string> = {
+        formStartDate: "application_start",
+        lastDate: "application_last_date",
+        correctionDate: "correction_date",
+        examDate: "exam_date",
+        admitCardDate: "admit_card_date",
+        resultDate: "result_date",
+      };
+      const pendingDateFields = Object.entries(dateFieldKeys).flatMap(([sourceKey, fieldKey]) => {
+        const source = mergedFieldEvidence[sourceKey];
+        const normalizedDate = cleanDate(source?.value || null);
+        if (!normalizedDate || normalizedDate !== extractedCandidateDates[
+          ({formStartDate:"start",lastDate:"last",correctionDate:"correction",examDate:"examDate",admitCardDate:"admit",resultDate:"result"} as Record<string,string>)[sourceKey]
+        ] || source?.sourceUrl !== notice.url) return [];
+        return [{
+          document_id: documentId,
+          evidence_id: evidenceId,
+          exam_key: notice.engineKey,
+          cycle_key: notice.cycleKey || existing?.cycle_key || null,
+          field_key: fieldKey,
+          date_value: normalizedDate,
+          raw_value: String(source.value),
+          source_url: notice.url,
+          source_excerpt: typeof source.excerpt === "string" ? source.excerpt.slice(0,1000) : fullText.slice(0,1000),
+          source_content_hash: contentHash,
+          verification_status: "pending_review",
+          last_seen_at: notice.retrievedAt,
+          updated_at: new Date().toISOString(),
+        }];
+      });
+      if (pendingDateFields.length) {
+        // Ignore duplicates so rediscovery never downgrades an already approved date field.
+        try {
+          await rest(
+            "recruitment_date_fields?on_conflict=document_id,field_key,raw_value,evidence_id",
+            "POST", pendingDateFields,
+            "resolution=ignore-duplicates,return=minimal"
+          );
+        } catch (dateFieldError) {
+          const message = dateFieldError instanceof Error ? dateFieldError.message : String(dateFieldError);
+          if (!/recruitment_date_fields|42P01|schema cache|404/i.test(message)) throw dateFieldError;
+          failures.push(`${notice.engineKey}: date-field table is not installed yet; discovery record retained in legacy tables.`);
+        }
+      }
       const eventFingerprint = sha(`discovery|${documentId}|${contentHash}`);
       const events = await rest("recruitment_events?on_conflict=fingerprint","POST",{
         document_id: documentId, event_type: "new_discovery", fingerprint: eventFingerprint,

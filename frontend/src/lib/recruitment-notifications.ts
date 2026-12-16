@@ -10,7 +10,7 @@ export type RecruitmentNotice = {
 
 export type RecruitmentFeed = {
   checkedAt: string;
-  mode: "official-portal-link-scan";
+  mode: "multi-board-official-portal-link-scan";
   disclaimer: string;
   sources: Array<{ name: string; url: string; status: "ok" | "unavailable"; noticeCount: number }>;
   notices: RecruitmentNotice[];
@@ -22,6 +22,20 @@ const SOURCES = [
   { name: "UPSSSC", url: "https://upsssc.gov.in/" },
   { name: "Railway Recruitment Board", url: "https://www.rrbapply.gov.in/" },
   { name: "UP Police Recruitment Board", url: "https://uppbpb.gov.in/" },
+  { name: "UPESSC", url: "https://upessc.up.gov.in/" },
+  { name: "NTA", url: "https://nta.ac.in/" },
+  { name: "CTET / CBSE", url: "https://ctet.nic.in/" },
+  { name: "UPSC", url: "https://upsc.gov.in/" },
+  { name: "IBPS", url: "https://www.ibps.in/" },
+  { name: "SBI Careers", url: "https://sbi.co.in/web/careers" },
+  { name: "RBI", url: "https://www.rbi.org.in/" },
+  { name: "LIC Careers", url: "https://licindia.in/" },
+  { name: "NIELIT", url: "https://www.nielit.gov.in/" },
+  { name: "UPMSP", url: "https://upmsp.edu.in/" },
+  { name: "Navodaya Vidyalaya Samiti", url: "https://navodaya.gov.in/" },
+  { name: "Indian Army", url: "https://joinindianarmy.nic.in/" },
+  { name: "Indian Navy", url: "https://joinindiannavy.gov.in/" },
+  { name: "Agniveer Vayu", url: "https://agnipathvayu.cdac.in/" },
 ];
 
 const MATCH = /(notification|notice|recruitment|vacanc|advertisement|apply online|admit.?card|answer.?key|result|exam|examination|selection|important date|latest|भर्ती|अधिसूचना|विज्ञापन|प्रवेश पत्र|उत्तर कुंजी|परिणाम|परीक्षा|नोटिस)/i;
@@ -121,11 +135,11 @@ export async function getOfficialRecruitmentFeed(forceRefresh = false): Promise<
   }));
 
   const sources = settled.map((item) => item.source);
-  const notices = settled.flatMap((item) => item.notices).slice(0, 30);
+  const notices = settled.flatMap((item) => item.notices).slice(0, 100);
   const value: RecruitmentFeed = {
     checkedAt,
-    mode: "official-portal-link-scan",
-    disclaimer: "This is an automated scan of links exposed by official portal homepages, not an official API or a verified vacancy database. Open the linked notice to confirm dates, eligibility, vacancy counts and status.",
+    mode: "multi-board-official-portal-link-scan",
+    disclaimer: "This is an automated scan of links exposed by official portal homepages across recruitment boards. It is a discovery aid, not a verified vacancy database or official API. Open each linked notice to confirm dates, eligibility, vacancy counts and status.",
     sources,
     notices,
   };
