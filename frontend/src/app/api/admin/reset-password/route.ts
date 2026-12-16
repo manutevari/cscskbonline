@@ -20,9 +20,9 @@ export async function POST(request: NextRequest) {
     const passwordHash = `scrypt$${salt}$${scryptSync(password, salt, 64).toString("hex")}`;
     const update = await fetch(`${url}/rest/v1/appointment_admin_credentials?id=eq.1`, {
       method: "PATCH", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation" },
-      body: JSON.stringify({ password_hash: passwordHash, must_change_password: false, updated_at: new Date().toISOString() }), cache: "no-store",
+      body: JSON.stringify({ password_hash: passwordHash, recovery_code_hash: nextRecoveryHash, must_change_password: false, updated_at: new Date().toISOString() }), cache: "no-store",
     });
     if (!update.ok) return NextResponse.json({ error: "Could not reset the password." }, { status: 503 });
-    return setAppointmentAdminSession(NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } }));
+    return setAppointmentAdminSession(NextResponse.json({ ok: true, recoveryCode: nextRecoveryCode }, { headers: { "Cache-Control": "no-store" } }));
   } catch { return NextResponse.json({ error: "Unable to reset the password." }, { status: 400 }); }
 }
