@@ -67,7 +67,7 @@ export default function AppointmentAdminPage() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Could not save password.");
-      setFirstRecoveryCode(payload.recoveryCode || "");
+      setFirstRecoveryCode(payload.recoveryCode || firstRecoveryCode);
       setRecoveryCode("");
       setNewPassword("");
       setConfirmPassword("");
@@ -143,7 +143,7 @@ export default function AppointmentAdminPage() {
         <button onClick={logout} style={styles.secondary}>Log out</button>
       </header>
       {error && <p role="alert" style={styles.error}>{error}</p>}
-      {notice && <p role="status" style={styles.notice}>{notice}</p>}
+      {notice && <p role="status" style={styles.notice}>{notice}</p>}\n      {firstRecoveryCode && <section style={styles.notice}><strong>Save your new recovery code securely. It will not be shown again:</strong><p style={{ wordBreak: "break-all", fontWeight: 800 }}>{firstRecoveryCode}</p><button type="button" style={styles.secondary} onClick={() => setFirstRecoveryCode("")}>I have saved it</button></section>}
       <section style={styles.stats}>
         {([["Total", counts.total], ["Booked", counts.booked], ["Confirmed", counts.confirmed], ["Completed", counts.completed], ["Cancelled", counts.cancelled]] as const).map(([label, value]) => <div key={label} style={styles.stat}><span style={styles.muted}>{label}</span><strong style={{ fontSize: 26 }}>{value}</strong></div>)}
       </section>
