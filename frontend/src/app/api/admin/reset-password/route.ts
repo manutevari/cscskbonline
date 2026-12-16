@@ -17,7 +17,8 @@ export async function POST(request: NextRequest) {
     const actual = Buffer.from(createHash("sha256").update(code).digest("hex"), "hex");
     if (!expected.length || expected.length !== actual.length || !timingSafeEqual(expected, actual)) return NextResponse.json({ error: "Recovery code is incorrect." }, { status: 401 });
     const salt = randomBytes(16).toString("hex");
-    const passwordHash = `scrypt${salt}${scryptSync(password, salt, 64).toString("hex")}`;\n    const nextRecoveryCode = randomBytes(18).toString("hex").toUpperCase().match(/.{1,6}/g)!.join("-");\n    const nextRecoveryHash = createHash("sha256").update(nextRecoveryCode.replace(/[^a-z0-9]/gi, "").toUpperCase()).digest("hex");
+    const passwordHash = `scrypt${salt}${scryptSync(password, salt, 64).toString("hex")}`;
+    const nextRecoveryCode = randomBytes(18).toString("hex").toUpperCase().match(/.{1,6}/g)!.join("-");\n    const nextRecoveryHash = createHash("sha256").update(nextRecoveryCode.replace(/[^a-z0-9]/gi, "").toUpperCase()).digest("hex");
     const update = await fetch(`${url}/rest/v1/appointment_admin_credentials?id=eq.1`, {
       method: "PATCH", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation" },
       body: JSON.stringify({ password_hash: passwordHash, recovery_code_hash: nextRecoveryHash, must_change_password: false, updated_at: new Date().toISOString() }), cache: "no-store",
