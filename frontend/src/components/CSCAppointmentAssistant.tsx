@@ -167,8 +167,10 @@ export default function CSCAppointmentAssistant() {
     if (primaryQr) setQrSrc(primaryQr);
   }, [primaryQr, qrSrc]);
 
+  const isTodayClosed = date === todayISO();
+
   const slotDisabled = (slot: string) => {
-    if (loadingSlots || availabilityError) return true;
+    if (isTodayClosed || loadingSlots || availabilityError) return true;
     if (bookedSlots.includes(slot)) return true;
     if (date !== todayISO()) return false;
     const index = SLOTS.indexOf(slot);
@@ -249,7 +251,7 @@ export default function CSCAppointmentAssistant() {
               <form className="csc-appt-form" onSubmit={submit}>
                 <div className="csc-appt-form-title">
                   <h3>Appointment Details</h3>
-                  <p>Book any available slot within the next 7 days • 15-minute slots • CSC hours 9:00 AM–6:00 PM.</p>
+                  <p>आज की booking बंद है। कल और आगे की तारीखों के लिए 15-minute slots उपलब्ध हैं • CSC hours 9:00 AM–6:00 PM.</p>
                 </div>
 
                 <div className="csc-appt-location" aria-label="CSC center location">
@@ -276,6 +278,7 @@ export default function CSCAppointmentAssistant() {
 
                 <div className="csc-appt-calendar">
                   <div className="csc-appt-section-label">🕘 Choose 15-Minute Time Slot {loadingSlots && <small>Checking availability…</small>}</div>
+                  {isTodayClosed && <p className="csc-appt-error" role="status">आज की appointment booking बंद है। कृपया कल या आगे की तारीख चुनें।</p>}
                   {availabilityError && <p className="csc-appt-error" role="alert">{availabilityError} Booking is paused until availability can be confirmed.</p>}
                   <div className="csc-appt-slot-grid">
                     {SLOTS.map((slot) => {
