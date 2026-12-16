@@ -10,6 +10,12 @@ const STATUSES = ["ALL", "BOOKED", "CONFIRMED", "COMPLETED", "CANCELLED"] as con
 
 export default function AppointmentAdminPage() {
   const [password, setPassword] = useState("");
+  const [setupKey, setSetupKey] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [mode, setMode] = useState<"login" | "setup" | "forgot">("login");
+  const [firstRecoveryCode, setFirstRecoveryCode] = useState("");
   const [loggedIn, setLoggedIn] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [status, setStatus] = useState("ALL");
@@ -39,15 +45,17 @@ export default function AppointmentAdminPage() {
   async function login(event: FormEvent) {
     event.preventDefault(); setError(""); setLoading(true);
     try {
-      const response = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+      const response = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "admin", password, setupKey }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Login failed.");
-      setPassword(""); setLoggedIn(true); setNotice("Admin login successful.");
+      setPassword(""); setSetupKey("");
+      if (payload.requiresPasswordChange) { setMode("setup"); setFirstRecoveryCode(payload.recoveryCode || ""); }
+      else { setLoggedIn(true); setNotice("Admin login successful."); }
     } catch (e) { setError(e instanceof Error ? e.message : "Login failed."); }
     finally { setLoading(false); }
   }
 
-  async function updateStatus(id: string, nextStatus: Appointment["status"]) {
+  async function saveNewPassword(event: FormEvent) {\n    event.preventDefault(); setError("");\n    if (newPassword !== confirmPassword) { setError("Passwords do not match."); return; }\n    setLoading(true);\n    try { const response = await fetch(mode === "forgot" ? "/api/admin/reset-password" : "/api/admin/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(mode === "forgot" ? { recoveryCode, newPassword } : { newPassword }) }); const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Could not save password."); setFirstRecoveryCode(""); setRecoveryCode(""); setNewPassword(""); setConfirmPassword(""); setLoggedIn(true); setMode("login"); setNotice("Password saved. Admin dashboard unlocked."); } catch (e) { setError(e instanceof Error ? e.message : "Could not save password."); } finally { setLoading(false); }\n  }\n\n  async function updateStatus(id: string, nextStatus: Appointment["status"]) {
     setError(""); setNotice("");
     try {
       const response = await fetch("/api/admin/appointments", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status: nextStatus }) });
@@ -83,12 +91,22 @@ export default function AppointmentAdminPage() {
         <div style={{ fontSize: 32 }}>📅</div>
         <h1 style={styles.heading}>CSC Appointment Admin</h1>
         <p style={styles.muted}>CSCSKB Online · Secure booking management</p>
-        <form onSubmit={login} style={{ display: "grid", gap: 14 }}>
-          <label style={styles.label}>Admin password
-            <input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required style={styles.input} />
-          </label>
+        {mode === "login" && <form onSubmit={login} style={{ display: "grid", gap: 14 }}>
+          <label style={styles.label}>Username<input value="admin" readOnly style={styles.input} /></label>
+          <label style={styles.label}>Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required style={styles.input} /></label>
+          {!password && <label style={styles.label}>First-time setup key (only for initial setup)<input type="password" autoComplete="off" value={setupKey} onChange={e => setSetupKey(e.target.value)} style={styles.input} /></label>}
           <button disabled={loading} style={styles.primary}>{loading ? "Please wait…" : "Log in"}</button>
-        </form>
+        </form>}
+        {mode !== "login" && <form onSubmit={saveNewPassword} style={{ display: "grid", gap: 14 }}>
+          <h2 style={{ margin: 0 }}>{mode === "setup" ? "Set your admin password" : "Reset admin password"}</h2>
+          {mode === "setup" && firstRecoveryCode && <div style={styles.notice}><strong>Save this recovery code now. It is shown only once:</strong><p style={{ wordBreak: "break-all", fontWeight: 800 }}>{firstRecoveryCode}</p></div>}
+          {mode === "forgot" && <label style={styles.label}>Recovery code<input value={recoveryCode} onChange={e => setRecoveryCode(e.target.value)} required style={styles.input} /></label>}
+          <label style={styles.label}>New password<input type="password" autoComplete="new-password" minLength={12} value={newPassword} onChange={e => setNewPassword(e.target.value)} required style={styles.input} /></label>
+          <label style={styles.label}>Confirm new password<input type="password" autoComplete="new-password" minLength={12} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required style={styles.input} /></label>
+          <button disabled={loading} style={styles.primary}>{loading ? "Please wait…" : "Save new password"}</button>
+        </form>}
+        {mode === "login" && <button type="button" onClick={() => { setMode("forgot"); setError(""); }} style={styles.secondary}>Forgot password?</button>}
+        {mode !== "login" && <button type="button" onClick={() => { setMode("login"); setError(""); }} style={styles.secondary}>Back to login</button>}
         {error && <p role="alert" style={styles.error}>{error}</p>}
         <a href="/" style={styles.link}>← Back to website</a>
       </section>
