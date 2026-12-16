@@ -4,9 +4,9 @@ import { clearAppointmentAdminSession, setAppointmentAdminSession, setAppointmen
 
 export const dynamic = "force-dynamic";
 const TABLE = "appointment_admin_credentials";
-function config() {
+function config(requireSetupKey = false) {
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key || !process.env.CSCSKB_APPOINTMENT_ADMIN_SESSION_SECRET || !process.env.CSCSKB_APPOINTMENT_ADMIN_SETUP_KEY) {
+  if (!url || !key || !process.env.CSCSKB_APPOINTMENT_ADMIN_SESSION_SECRET || (requireSetupKey && !process.env.CSCSKB_APPOINTMENT_ADMIN_SETUP_KEY)) {
     throw new Error("Admin setup is not configured. Add the Supabase server credentials, session secret and setup key in Vercel.");
   }
   return { url, key };
