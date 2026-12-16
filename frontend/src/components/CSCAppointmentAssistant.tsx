@@ -40,7 +40,7 @@ const SERVICES = [
 ];
 
 const SLOT_START_MINUTES = 9 * 60;
-const SLOT_END_MINUTES = 18 * 60;
+const SLOT_END_MINUTES = 18 * 60 + 30;
 const SLOT_STEP = 15;
 
 function todayISO() {
@@ -251,7 +251,7 @@ export default function CSCAppointmentAssistant() {
               <form className="csc-appt-form" onSubmit={submit}>
                 <div className="csc-appt-form-title">
                   <h3>Appointment Details</h3>
-                  <p>आज की booking बंद है। कल और आगे की तारीखों के लिए 15-minute slots उपलब्ध हैं • CSC hours 9:00 AM–6:00 PM.</p>
+                  <p>आज की booking बंद है। कल और आगे की तारीखों के लिए 15-minute slots उपलब्ध हैं • CSC hours 9:00 AM–6:30 PM.</p>
                 </div>
 
                 <div className="csc-appt-location" aria-label="CSC center location">
