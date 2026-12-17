@@ -13,7 +13,7 @@ export default function ContactPage() {
       <p>We welcome questions, feedback, corrections, and queries about CSCSKB Online content and website features.</p>
       <section style={{ border: "1px solid #e5e7eb", borderRadius: 16, padding: 24, margin: "24px 0" }}>
         <h2>CSCSKB Online</h2>
-        <p><strong>Email:</strong> <a href="mailto:support@cscskb.online">support@cscskb.online</a></p>
+        <p><strong>Email:</strong> <a href="mailto:support@cscskb.online">support@cscskb.online</a> · <a href="mailto:tiwarijicscs@gmail.com">tiwarijicscs@gmail.com</a></p>
         <p><strong>Phone:</strong> <a href="tel:+918937887070">+91 89378 87070</a></p>
         <p><strong>Location:</strong> Shikohabad, Firozabad, Uttar Pradesh, India</p>
         <p>For faster assistance, please describe the page or service you are contacting us about. Do not send passwords, OTPs, Aadhaar numbers, or sensitive banking information by email or phone.</p>
