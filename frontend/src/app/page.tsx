@@ -455,7 +455,11 @@ export default function Home() {
               </div>
               <div className="footer-contact-item">
                 <span className="contact-icon">✉️</span>
-                <span>support@cscskb.online · tiwarijicscs@gmail.com</span>
+                <span>support@cscskb.online</span>
+              </div>
+              <div className="footer-contact-item">
+                <span className="contact-icon">✉️</span>
+                <span>tiwarijicscs@gmail.com</span>
               </div>
               <div className="footer-contact-item">
                 <span className="contact-icon">🕐</span>
