@@ -30,10 +30,17 @@ const QUICK_QUERIES = [
   "Passport apply process?",
 ];
 
-const REVIEWS = [
-  { text: "Bahut achha service mila, mera Ayushman card ban gaya bina koi dikkat ke.", name: "Ramesh Singh", location: "Shikohabad", initial: "R" },
-  { text: "Income certificate ke liye help mili, process bahut fast aur transparent tha.", name: "Pooja Verma", location: "Shikohabad", initial: "P" },
-  { text: "Yahan par sabhi CSC services easy aur fast milti hain. Thank you!", name: "Amit Kumar", location: "Shikohabad", initial: "A" },
+const GOOGLE_REVIEW_LINKS = [
+  "https://goo.gl/maps/fZLAF6D1YU73jQDi8?g_st=ac",
+  "https://goo.gl/maps/CLd6mv4RWdHCNJ617",
+  "https://goo.gl/maps/awXLDkE8c6J2THnh7?g_st=ac",
+  "https://goo.gl/maps/UDq8h9C64CSBzkXaA?g_st=ac",
+  "https://goo.gl/maps/pAEaUpdM3umPcq8a6?g_st=ac",
+  "https://goo.gl/maps/YfbiCDVz5Fmp9DW26?g_st=ac",
+  "https://goo.gl/maps/r2D3m7TmiPEHRmfaA?g_st=ac",
+  "https://goo.gl/maps/XKqSTNqW6cbMdx1X9?g_st=ac",
+  "https://goo.gl/maps/ZNyS6TroLy9YdsHA7?g_st=ac",
+  "https://goo.gl/maps/JGjK3jVzB1ZPU8DP9?g_st=ac",
 ];
 
 const STATS = [
@@ -389,25 +396,35 @@ export default function Home() {
           </div>
         </section>
 
-        {/* REVIEWS + STATS */}
+        {/* ORIGINAL GOOGLE REVIEWS + STATS */}
         <section className="reviews-stats">
           <div>
             <div className="reviews-heading">
-              <span>💬</span> What Our Customers Say
+              <span>💬</span> Google Reviews
             </div>
+            <p style={{ color: "var(--muted)", margin: "0 0 1rem", lineHeight: 1.6 }}>
+              Genuine reviews shared by our customers. Open each review on Google Maps to see the original reviewer details and feedback.
+            </p>
             <div className="reviews-grid">
-              {REVIEWS.map((r) => (
-                <div key={r.name} className="review-card">
-                  <div className="stars">{"★★★★★"}</div>
-                  <p className="review-text">"{r.text}"</p>
+              {GOOGLE_REVIEW_LINKS.map((url, index) => (
+                <a
+                  key={url}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="review-card"
+                  style={{ display: "block", textDecoration: "none", color: "inherit" }}
+                >
+                  <div className="stars" aria-label="5-star rating">{"★★★★★"}</div>
+                  <p className="review-text">Original Google Review #{index + 1}</p>
                   <div className="review-author-row">
-                    <div className="reviewer-avatar">{r.initial}</div>
+                    <div className="reviewer-avatar">G</div>
                     <div>
-                      <div className="reviewer-name">{r.name}</div>
-                      <div className="reviewer-location">{r.location}</div>
+                      <div className="reviewer-name">View on Google Maps</div>
+                      <div className="reviewer-location">Open original review ↗</div>
                     </div>
                   </div>
-                </div>
+                </a>
               ))}
             </div>
           </div>
