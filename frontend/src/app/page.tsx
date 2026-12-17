@@ -467,7 +467,7 @@ export default function Home() {
               <h4>Follow Us</h4>
               <div className="social-links">
                 {[
-                  { icon: "📘", bg: "#1877f2", href: "#" },
+                  { icon: "📘", bg: "#1877f2", href: "https://www.facebook.com/profile.php?id=61581329466166" },
                   { icon: "💬", bg: "#25d366", href: "#" },
                   { icon: "▶️", bg: "#ff0000", href: "#" },
                   { icon: "📸", bg: "#e1306c", href: "#" },
