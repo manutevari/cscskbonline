@@ -424,6 +424,20 @@ export default function Home() {
         </section>
       </div>
 
+      {/* ABOUT US */}
+      <section id="about-us" className="about-us-section">
+        <div className="section-header">
+          <h2>About Us</h2>
+          <p>Ankit Tiwari CSC Center — your local partner for Digital India services in Shikohabad.</p>
+        </div>
+        <div className="about-us-card">
+          <h3>Ankit Tiwari CSC Center</h3>
+          <p>We help citizens access Common Service Centre (CSC) services, government forms, certificates, digital payments, welfare scheme information, and online assistance.</p>
+          <p><strong>Visit us:</strong> Purana Bijli Office, Agra Road, near Roadways Bus Stand, Shikohabad, Uttar Pradesh 283135</p>
+          <p><strong>Phone:</strong> +91-8937887070 · <strong>Email:</strong> support@cscskb.online</p>
+        </div>
+      </section>
+
       {/* FOOTER */}
       <footer id="footer">
         <div className="footer-inner">
