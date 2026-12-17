@@ -482,10 +482,18 @@ export default function Home() {
 
             <div className="footer-col">
               <h4>Scan & Connect</h4>
-              <div className="qr-box">
-                <div style={{ fontSize: "2.5rem" }}>📱</div>
-              </div>
-              <p style={{ fontSize: "0.75rem", color: "var(--muted)" }}>Scan to open location in maps</p>
+              <a href="https://g.page/r/CeLm6K0yGQAjEBE/review" target="_blank" rel="noopener noreferrer" aria-label="Write a Google review for CSC">
+                <div className="qr-box">
+                  <img
+                    src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=https%3A%2F%2Fg.page%2Fr%2FCeLm6K0yGQAjEBE%2Freview"
+                    alt="QR code to leave a Google review for CSC"
+                    width="180"
+                    height="180"
+                    style={{ display: "block", maxWidth: "100%" }}
+                  />
+                </div>
+              </a>
+              <p style={{ fontSize: "0.75rem", color: "var(--muted)" }}>Scan to leave a Google review</p>
             </div>
           </div>
 
