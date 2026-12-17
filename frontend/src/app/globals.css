@@ -1594,3 +1594,44 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   .hero-section *, .services-grid *, .csc-appt-fab { animation: none !important; transition: none !important; }
 }
+
+
+/* Footer mobile layout hardening: prevent columns and QR from being squeezed. */
+@media (max-width: 768px) {
+  #footer .footer-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 1.5rem;
+  }
+  #footer .footer-col {
+    min-width: 0;
+    width: 100%;
+  }
+  #footer .social-links {
+    flex-wrap: wrap;
+    gap: 0.7rem;
+  }
+  #footer .social-btn {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+  }
+  #footer .footer-col:has(.qr-box-review) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  #footer .qr-box-review {
+    width: 232px;
+    height: 232px;
+    max-width: calc(100vw - 48px);
+    flex: 0 0 auto;
+    box-sizing: border-box;
+  }
+  #footer .qr-box-review img {
+    width: 220px;
+    height: 220px;
+    max-width: 100%;
+    flex: 0 0 auto;
+  }
+}
