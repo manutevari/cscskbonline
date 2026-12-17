@@ -1165,7 +1165,25 @@ footer {
   .reviews-stats { grid-template-columns: 1fr; }
   .reviews-grid { grid-template-columns: 1fr; }
   .footer-grid { grid-template-columns: 1fr 1fr; }
-  .navbar-links { display: none; }
+  .navbar { flex-wrap: wrap; }
+  .navbar-links {
+    display: flex;
+    order: 3;
+    flex: 0 0 100%;
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: .3rem;
+    padding-top: .35rem;
+  }
+  .navbar-links .nav-link {
+    flex: 1 1 auto;
+    min-width: 72px;
+    padding: .45rem .5rem;
+    font-size: .68rem;
+    gap: .15rem;
+  }
+  .navbar-links .nav-link span:first-child { font-size: .9rem; }
 }
 
 @media (max-width: 640px) {
@@ -1634,4 +1652,18 @@ footer {
     max-width: 100%;
     flex: 0 0 auto;
   }
+}
+
+/* About Us section */
+.about-us-section { margin: 2rem 0; scroll-margin-top: 100px; }
+.about-us-card {
+  max-width: 900px; margin: 0 auto; padding: clamp(1rem, 3vw, 1.6rem);
+  border: 1px solid rgba(255,255,255,.1); border-radius: 18px;
+  background: rgba(255,255,255,.045); color: var(--muted); line-height: 1.7;
+}
+.about-us-card h3 { margin: 0 0 .7rem; color: var(--orange); font-size: 1.2rem; }
+.about-us-card p { margin: .55rem 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .about-us-section { margin: 1.25rem 0; }
+  .about-us-card { padding: 1rem; font-size: .85rem; }
 }
