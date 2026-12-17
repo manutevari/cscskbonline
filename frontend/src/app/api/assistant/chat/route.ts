@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const timeout = setTimeout(() => controller.abort(), 30000);
     let response: Response;
     try {
       response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -67,23 +67,30 @@ export async function POST(request: NextRequest) {
           models: MODELS,
           messages: [{ role: "system", content: SYSTEM_PROMPT }, ...safeMessages],
           temperature: 0.3,
-          max_tokens: 700,
+          max_tokens: 1200,
           stream: false,
         }),
         signal: controller.signal,
         cache: "no-store",
       });
+    } catch (fetchError) {
+      clearTimeout(timeout);
+      throw fetchError;
+    }
+
+    let payload: any;
+    try {
+      payload = await response.json().catch(() => null);
     } finally {
       clearTimeout(timeout);
     }
-
-    const payload = await response.json().catch(() => null);
     const answer = payload?.choices?.[0]?.message?.content;
     if (!response.ok || typeof answer !== "string" || !answer.trim()) {
-      console.error("OpenRouter assistant request failed", response.status);
+      console.error("OpenRouter assistant request failed", { status: response.status, model: payload?.model || "unknown" });
       return NextResponse.json({ error: "The AI is temporarily unavailable. Please try again or use appointment booking." }, { status: 502 });
     }
 
+    console.info("OpenRouter assistant request succeeded", { status: response.status, model: payload.model || "routed-fallback" });
     return NextResponse.json(
       { answer: answer.trim(), model: payload.model || "routed-fallback" },
       { headers: { "Cache-Control": "no-store, max-age=0" } },
