@@ -468,6 +468,7 @@ export default function Home() {
               <div className="social-links">
                 {[
                   { icon: "📘", bg: "#1877f2", href: "https://www.facebook.com/profile.php?id=61581329466166" },
+                  { icon: "𝕏", bg: "#000000", href: "https://x.com/ankittiwari13" },
                   { icon: "💬", bg: "#25d366", href: "#" },
                   { icon: "▶️", bg: "#ff0000", href: "#" },
                   { icon: "📸", bg: "#e1306c", href: "#" },
