@@ -393,7 +393,7 @@ export default function Home() {
         <section className="reviews-stats">
           <div>
             <div className="reviews-heading">
-              <span>💬</span> What People Say
+              <span>💬</span> What Our Customers Say
             </div>
             <div className="reviews-grid">
               {REVIEWS.map((r) => (
