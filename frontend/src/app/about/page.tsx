@@ -23,7 +23,7 @@ export default function AboutPage() {
       <p><strong>CSCSKB Online / Ankit Tiwari CSC Center</strong><br />
       Purana Bijli Office, Agra Road, near Roadways Bus Stand, Shikohabad, Firozabad, Uttar Pradesh 283135, India<br />
       Phone: +91-8937887070<br />
-      Email: support@cscskb.online</p>
+      Email: support@cscskb.online · tiwarijicscs@gmail.com</p>
       <p><Link href="/privacy">Privacy Policy</Link> · <Link href="/">Home</Link></p>
     </main>
   );
