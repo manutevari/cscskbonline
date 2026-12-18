@@ -292,7 +292,7 @@ export default function Home() {
           </div>
           <div className="services-grid">
             {SERVICES.map((s) => (
-              <a href="#ai-assistant" key={s.title} className="service-card">
+              <a href={s.href || "#ai-assistant"} key={s.title} className="service-card">
                 <div className="service-icon" style={{ background: s.bg, color: s.color }}>
                   {s.icon}
                 </div>
