@@ -11,7 +11,7 @@ const UPDATES = [
 ];
 
 const SERVICES = [
-  { icon: "📋", color: "#ff8a00", bg: "rgba(255,138,0,0.15)", title: "Government Forms", desc: "Apply for government forms & certificates" },
+  { icon: "📋", color: "#ff8a00", bg: "rgba(255,138,0,0.15)", title: "Government Forms", desc: "Explore CSC government services, documents, and application assistance", href: "#government-service-details" },
   { icon: "🤖", color: "#0b72e7", bg: "rgba(11,114,231,0.15)", title: "AI Knowledge Assistant", desc: "Get instant answers to your CSC queries" },
   { icon: "📜", color: "#78d64b", bg: "rgba(120,214,75,0.15)", title: "Certificates Services", desc: "All certificate types made easy" },
   { icon: "💳", color: "#ff8a00", bg: "rgba(255,138,0,0.12)", title: "Digital Payments", desc: "Safe, secure and instant payments" },
@@ -301,6 +301,33 @@ export default function Home() {
               </a>
             ))}
           </div>
+        </section>
+
+        {/* GOVERNMENT SERVICES DETAILS */}
+        <section id="government-service-details" style={{ margin: "2.5rem 0" }}>
+          <div className="section-header">
+            <h2>Government Services at CSC</h2>
+            <p>Services available through the appointment selection. Availability depends on portal access, authorization, and the relevant department.</p>
+          </div>
+          <div className="services-grid">
+            {[
+              { icon: "🪪", title: "Aadhaar & Identity", items: ["Aadhaar mobile number update", "Aadhaar email ID update", "Aadhaar address / pincode update", "PAN Card", "Voter ID"] },
+              { icon: "📄", title: "Certificates & Citizen Services", items: ["Income Certificate", "Caste Certificate", "Residence / Domicile Certificate", "EWS Certificate", "Jeevan Pramaan (Digital Life Certificate)", "मुख्यमंत्री कन्या सुमंगला योजना"] },
+              { icon: "🌱", title: "Welfare & Registration", items: ["Ayushman Card", "e-Shram Registration", "PM-KISAN", "FSSAI Registration / License", "GST Registration", "Udyam / MSME Registration"] },
+              { icon: "🛡️", title: "Insurance Services", items: ["Insurance policy / premium payment", "Insurance renewal", "Life Insurance", "General Insurance", "Health Insurance", "Motor Insurance"] },
+            ].map((group) => (
+              <article key={group.title} className="service-card" style={{ cursor: "default" }}>
+                <div className="service-icon">{group.icon}</div>
+                <h3>{group.title}</h3>
+                <ul style={{ textAlign: "left", paddingLeft: "1.25rem", marginTop: "0.75rem" }}>
+                  {group.items.map((item) => <li key={item} style={{ marginBottom: "0.35rem" }}>{item}</li>)}
+                </ul>
+              </article>
+            ))}
+          </div>
+          <p style={{ marginTop: "1rem", fontSize: "0.9rem" }}>
+            CSC appointment options include these services and “Other CSC Service.” Specific service access, eligibility, fees, documents, and processing times must be confirmed with the official service portal or at the center. Reference: <a href="https://jaankari.csccloud.in/" target="_blank" rel="noopener noreferrer">CSC Jaankari Portal</a>.
+          </p>
         </section>
 
         {/* AI ASSISTANT + MAP */}
