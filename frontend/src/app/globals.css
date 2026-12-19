@@ -1457,7 +1457,7 @@ footer {
 .csc-appt-legend{display:flex;gap:10px;margin-top:7px;color:#7a94b8;font-size:8px}
 .csc-appt-legend span:first-child{color:#86efac}.csc-appt-legend span:nth-child(2){color:#fca5a5}
 .csc-appt-qr-placeholder{width:150px;height:150px;margin:0 auto 5px;display:grid;place-items:center;background:#fff;color:#334155;border-radius:8px;font-size:10px}
-@media (max-width:600px){.csc-appt-date-grid{grid-template-columns:repeat(4,1fr)}.csc-appt-date:nth-child(n+5){display:none}.csc-appt-slot-grid{max-height:250px}}
+@media (max-width:600px){.csc-appt-date-grid{grid-template-columns:repeat(4,1fr)}.csc-appt-slot-grid{max-height:250px}}
 
 
 /* Live official notifications, positioned immediately above the chatbot */
