@@ -104,6 +104,7 @@ export default function CSCAppointmentAssistant() {
   const [mobile, setMobile] = useState("");
   const [service, setService] = useState(SERVICES[0]);
   const [date, setDate] = useState(todayISO());
+  const [calendarMonth, setCalendarMonth] = useState(todayISO().slice(0, 7));
   const [time, setTime] = useState(SLOTS[0]);
   const [remarks, setRemarks] = useState("");
   const [bookedSlots, setBookedSlots] = useState<string[]>([]);
@@ -114,11 +115,18 @@ export default function CSCAppointmentAssistant() {
   const [qrSrc, setQrSrc] = useState("");
 
   const dates = useMemo(() => {
-    const start = todayISO();
+    const start = calendarMonth + "-01";
     const last = lastDayOfMonthISO(start);
-    const days = Math.round((new Date(`${last}T00:00:00Z`).getTime() - new Date(`${start}T00:00:00Z`).getTime()) / 86400000) + 1;
+    const days = Number(last.slice(8, 10));
     return Array.from({ length: days }, (_, i) => addDaysISO(start, i));
-  }, []);
+  }, [calendarMonth]);
+
+  const calendarOffset = new Date(calendarMonth + "-01T00:00:00Z").getUTCDay();
+  const shiftCalendarMonth = (amount: number) => {
+    const [year, month] = calendarMonth.split("-").map(Number);
+    const next = new Date(Date.UTC(year, month - 1 + amount, 1));
+    setCalendarMonth(next.getUTCFullYear() + "-" + String(next.getUTCMonth() + 1).padStart(2, "0"));
+  };
 
   const verifyUrl = appointment ? `https://cscskb.online/verify/${encodeURIComponent(appointment.id)}` : "";
   const primaryQr = verifyUrl
@@ -223,6 +231,7 @@ export default function CSCAppointmentAssistant() {
     setMobile("");
     setService(SERVICES[0]);
     setDate(todayISO());
+    setCalendarMonth(todayISO().slice(0, 7));
     setTime(SLOTS[0]);
     setRemarks("");
     setBookedSlots([]);
@@ -274,14 +283,26 @@ export default function CSCAppointmentAssistant() {
                 <label>Service Required *<select value={service} onChange={(e) => setService(e.target.value)}>{SERVICES.map((item) => <option key={item}>{item}</option>)}</select></label>
 
                 <div className="csc-appt-calendar">
-                  <div className="csc-appt-section-label">📅 Choose Date</div>
-                  <div className="csc-appt-date-grid">
-                    {dates.map((item, index) => (
-                      <button type="button" key={item} disabled={BLOCKED_DATES.has(item)} className={item === date ? "csc-appt-date active" : "csc-appt-date"} onClick={() => { setDate(item); setSubmitError(""); }}>
-                        <span>{BLOCKED_DATES.has(item) ? "Closed" : index === 0 ? "Today" : index === 1 ? "Tomorrow" : formatDate(item, { weekday: "short" })}</span>
-                        <strong>{formatDate(item, { day: "2-digit", month: "short" })}</strong>
-                      </button>
-                    ))}
+                  <div className="csc-appt-calendar-nav">
+                    <div className="csc-appt-section-label">📅 Choose Date</div>
+                    <div className="csc-appt-month-controls">
+                      <button type="button" className="csc-appt-month-arrow" onClick={() => shiftCalendarMonth(-1)} aria-label="Previous month">‹</button>
+                      <strong>{formatDate(calendarMonth + "-01", { month: "long", year: "numeric" })}</strong>
+                      <button type="button" className="csc-appt-month-arrow" onClick={() => shiftCalendarMonth(1)} aria-label="Next month">›</button>
+                    </div>
+                  </div>
+                  <div className="csc-appt-date-grid csc-appt-month-grid">
+                    {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((weekday) => <span className="csc-appt-weekday" key={weekday}>{weekday}</span>)}
+                    {Array.from({ length: calendarOffset }, (_, index) => <span className="csc-appt-calendar-empty" key={"empty-" + index} aria-hidden="true" />)}
+                    {dates.map((item) => {
+                      const closed = BLOCKED_DATES.has(item);
+                      const past = item < todayISO();
+                      const disabled = closed || past;
+                      return <button type="button" key={item} disabled={disabled} aria-label={formatDate(item, { dateStyle: "full" }) + (closed ? " closed" : "")} className={item === date ? "csc-appt-date active" : "csc-appt-date"} onClick={() => { setDate(item); setCalendarMonth(item.slice(0, 7)); setSubmitError(""); }}>
+                        <span>{closed ? "Closed" : item === todayISO() ? "Today" : formatDate(item, { weekday: "short" })}</span>
+                        <strong>{formatDate(item, { day: "2-digit" })}</strong>
+                      </button>;
+                    })}
                   </div>
                 </div>
 
