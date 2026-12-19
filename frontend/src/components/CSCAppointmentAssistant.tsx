@@ -115,7 +115,9 @@ export default function CSCAppointmentAssistant() {
 
   const dates = useMemo(() => {
     const start = todayISO();
-    const last = lastDayOfMonthISO(start);\n    const days = Math.round((new Date(`${last}T00:00:00Z`).getTime() - new Date(`${start}T00:00:00Z`).getTime()) / 86400000) + 1;\n    return Array.from({ length: days }, (_, i) => addDaysISO(start, i));
+    const last = lastDayOfMonthISO(start);
+    const days = Math.round((new Date(`${last}T00:00:00Z`).getTime() - new Date(`${start}T00:00:00Z`).getTime()) / 86400000) + 1;
+    return Array.from({ length: days }, (_, i) => addDaysISO(start, i));
   }, []);
 
   const verifyUrl = appointment ? `https://cscskb.online/verify/${encodeURIComponent(appointment.id)}` : "";
