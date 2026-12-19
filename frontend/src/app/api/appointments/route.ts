@@ -35,6 +35,13 @@ function todayIST() {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
+function lastDayOfMonthISO(iso: string) {
+  const [year, month] = iso.split("-").map(Number);
+  return `${year}-${String(month).padStart(2, "0")}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
+}
+
+const BLOCKED_DATES = new Set(["2026-12-27", "2026-12-28"]);
+
 function addDaysISO(iso: string, days: number) {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -148,9 +155,12 @@ export async function POST(request: NextRequest) {
     }
 
     const today = todayIST();
-    const lastBookableDate = addDaysISO(today, 6);
+    const lastBookableDate = lastDayOfMonthISO(today);
     if (date < today || date > lastBookableDate) {
-      return NextResponse.json({ error: "Please choose a date within the next 7 days." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ error: "Please choose a date within this month." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+    }
+    if (BLOCKED_DATES.has(date)) {
+      return NextResponse.json({ error: "Appointments are closed for this date." }, { status: 400, headers: { "Cache-Control": "no-store" } });
     }
 
     if (date === today && slotStartMinutes(time) <= (() => {
