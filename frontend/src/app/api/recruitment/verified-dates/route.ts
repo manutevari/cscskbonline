@@ -47,8 +47,20 @@ async function readDatabaseRecords() {
     if (typeof row.organization !== "string" || !isOfficialUrl(row.source_url)) return [];
     const fields: Record<string, string> = {};
     for (const field of DATE_FIELDS) {
-      const date = row.candidate_dates?.[field];
-      if (validDate(date)) fields[field] = date;
+      const entry = row.candidate_dates?.[field];
+      // Legacy date strings are retained as dates on verified records.
+      if (validDate(entry)) {
+        fields[field] = entry;
+        continue;
+      }
+      // Expected dates are shown only when the record carries a rationale and
+      // its source URL is on the official-domain allowlist. The UI labels them.
+      if (entry && typeof entry === "object" && validDate(entry.date)
+          && entry.status === "expected"
+          && typeof entry.rationale === "string" && entry.rationale.trim()
+          && isOfficialUrl(entry.source_url || row.source_url)) {
+        fields[field] = "Expected (Tentative): " + entry.date;
+      }
     }
     return Object.keys(fields).length ? [{ exam: row.organization, fields, sourceUrl: row.source_url }] : [];
   });
@@ -75,9 +87,18 @@ export async function GET() {
       if (!candidate || typeof candidate.exam !== "string" || !candidate.exam.trim()) return [];
       const fields: Record<string, string> = {};
       for (const field of DATE_FIELDS) {
-        const date = candidate.fields?.[field];
+        const entry = candidate.fields?.[field];
         const evidence = candidate.evidence?.[field];
-        if (validDate(date) && evidence?.verified === true && isOfficialUrl(evidence?.url)) fields[field] = date;
+        if (validDate(entry) && evidence?.verified === true && isOfficialUrl(evidence?.url)) {
+          fields[field] = entry;
+          continue;
+        }
+        const expected = candidate.expected?.[field];
+        if (expected && validDate(expected.date)
+            && typeof expected.rationale === "string" && expected.rationale.trim()
+            && isOfficialUrl(expected.url)) {
+          fields[field] = "Expected (Tentative): " + expected.date;
+        }
       }
       return Object.keys(fields).length ? [{ exam: candidate.exam.trim(), fields }] : [];
     });
