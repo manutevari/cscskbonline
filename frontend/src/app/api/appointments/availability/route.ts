@@ -8,6 +8,13 @@ function todayIST() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+function lastDayOfMonthISO(iso: string) {
+  const [year, month] = iso.split("-").map(Number);
+  return `${year}-${String(month).padStart(2, "0")}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
+}
+
+const BLOCKED_DATES = new Set(["2026-12-27", "2026-12-28"]);
+
 function addDaysISO(iso: string, days: number) {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -36,8 +43,11 @@ export async function GET(request: NextRequest) {
     }
 
     const today = todayIST();
-    if (date < today || date > addDaysISO(today, 6)) {
-      return NextResponse.json({ error: "Date is outside the 7-day booking window." }, { status: 400 });
+    if (date < today || date > lastDayOfMonthISO(today)) {
+      return NextResponse.json({ error: "Date is outside this month booking window." }, { status: 400 });
+    }
+    if (BLOCKED_DATES.has(date)) {
+      return NextResponse.json({ error: "Appointments are closed for this date." }, { status: 400 });
     }
 
     const rows = await supabase(
