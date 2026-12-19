@@ -275,8 +275,8 @@ export default function CSCAppointmentAssistant() {
                   <div className="csc-appt-section-label">📅 Choose Date</div>
                   <div className="csc-appt-date-grid">
                     {dates.map((item, index) => (
-                      <button type="button" key={item} className={item === date ? "csc-appt-date active" : "csc-appt-date"} onClick={() => { setDate(item); setSubmitError(""); }}>
-                        <span>{index === 0 ? "Today" : index === 1 ? "Tomorrow" : formatDate(item, { weekday: "short" })}</span>
+                      <button type="button" key={item} disabled={BLOCKED_DATES.has(item)} className={item === date ? "csc-appt-date active" : "csc-appt-date"} onClick={() => { setDate(item); setSubmitError(""); }}>
+                        <span>{BLOCKED_DATES.has(item) ? "Closed" : index === 0 ? "Today" : index === 1 ? "Tomorrow" : formatDate(item, { weekday: "short" })}</span>
                         <strong>{formatDate(item, { day: "2-digit", month: "short" })}</strong>
                       </button>
                     ))}
