@@ -51,6 +51,13 @@ function todayISO() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+const BLOCKED_DATES = new Set(["2026-12-27", "2026-12-28"]);
+
+function lastDayOfMonthISO(iso: string) {
+  const [year, month] = iso.split("-").map(Number);
+  return `${year}-${String(month).padStart(2, "0")}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
+}
+
 function addDaysISO(iso: string, days: number) {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -108,7 +115,7 @@ export default function CSCAppointmentAssistant() {
 
   const dates = useMemo(() => {
     const start = todayISO();
-    return Array.from({ length: 7 }, (_, i) => addDaysISO(start, i));
+    const last = lastDayOfMonthISO(start);\n    const days = Math.round((new Date(`${last}T00:00:00Z`).getTime() - new Date(`${start}T00:00:00Z`).getTime()) / 86400000) + 1;\n    return Array.from({ length: days }, (_, i) => addDaysISO(start, i));
   }, []);
 
   const verifyUrl = appointment ? `https://cscskb.online/verify/${encodeURIComponent(appointment.id)}` : "";
@@ -251,7 +258,7 @@ export default function CSCAppointmentAssistant() {
               <form className="csc-appt-form" onSubmit={submit}>
                 <div className="csc-appt-form-title">
                   <h3>Appointment Details</h3>
-                  <p>आज की booking बंद है। कल और आगे की तारीखों के लिए 15-minute slots उपलब्ध हैं • CSC hours 9:00 AM–6:30 PM.</p>
+                  <p>आज की booking बंद है। इस महीने की उपलब्ध तारीखों के लिए 15-minute slots उपलब्ध हैं • CSC hours 9:00 AM–6:30 PM.</p>
                 </div>
 
                 <div className="csc-appt-location" aria-label="CSC center location">
@@ -278,7 +285,8 @@ export default function CSCAppointmentAssistant() {
 
                 <div className="csc-appt-calendar">
                   <div className="csc-appt-section-label">🕘 Choose 15-Minute Time Slot {loadingSlots && <small>Checking availability…</small>}</div>
-                  {isTodayClosed && <p className="csc-appt-error" role="status">आज की appointment booking बंद है। कृपया कल या आगे की तारीख चुनें।</p>}
+                  {isTodayClosed && <p className="csc-appt-error" role="status">आज की appointment booking बंद है। कृपया आगे की तारीख चुनें।</p>}
+                  {BLOCKED_DATES.has(date) && <p className="csc-appt-error" role="status">इस तारीख को appointment बंद है। कृपया दूसरी तारीख चुनें।</p>}
                   {availabilityError && <p className="csc-appt-error" role="alert">{availabilityError} Booking is paused until availability can be confirmed.</p>}
                   <div className="csc-appt-slot-grid">
                     {SLOTS.map((slot) => {
