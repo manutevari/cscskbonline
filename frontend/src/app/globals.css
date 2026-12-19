@@ -1667,3 +1667,19 @@ footer {
   .about-us-section { margin: 1.25rem 0; }
   .about-us-card { padding: 1rem; font-size: .85rem; }
 }
+
+/* Month navigation and seven-column appointment calendar */
+.csc-appt-calendar-nav{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.csc-appt-month-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.035);color:#fff}
+.csc-appt-month-controls strong{font-size:13px;font-weight:800;text-align:center}
+.csc-appt-month-arrow{width:34px;height:32px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:rgba(11,114,231,.15);color:#dbeafe;font-size:25px;line-height:1;cursor:pointer}
+.csc-appt-month-arrow:hover:not(:disabled){border-color:#0b72e7;background:rgba(11,114,231,.3)}
+.csc-appt-month-arrow:disabled{opacity:.3;cursor:not-allowed}
+.csc-appt-month-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.csc-appt-weekday{display:grid;place-items:center;min-height:24px;color:#7a94b8;font-size:9px;font-weight:800}
+.csc-appt-calendar-empty{min-height:30px}
+.csc-appt-month-grid .csc-appt-date{min-height:44px;padding:3px 1px;gap:2px;border-radius:7px}
+.csc-appt-month-grid .csc-appt-date span{font-size:8px;line-height:1.1}
+.csc-appt-month-grid .csc-appt-date strong{font-size:12px}
+.csc-appt-month-grid .csc-appt-date:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:380px){.csc-appt-month-grid{gap:3px}.csc-appt-month-grid .csc-appt-date{min-height:40px}.csc-appt-month-grid .csc-appt-date span{font-size:7px}}
