@@ -80,9 +80,60 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
   const text = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\s+/g," ").trim();
   return {text,links:extractLinks(html,finalUrl)};
 }
+async function tavilyDiscover(engine: RecruitmentEngine): Promise<{url:string;title:string;text:string;score:number|null}[]> {
+  const apiKey = process.env.TAVILY_API_KEY || process.env.tavily_key;
+  if (!apiKey) return [];
+  const response = await fetch("https://api.tavily.com/search", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      api_key: apiKey, query: engine.discoveryQuery, search_depth: "basic",
+      max_results: 5, include_domains: engine.officialDomains, include_raw_content: false,
+    }),
+    cache: "no-store", signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error("Tavily search returned HTTP " + response.status);
+  const data = await response.json();
+  const results = (data.results || []).filter((item: any) => {
+    if (typeof item.url !== "string") return false;
+    try {
+      const parsed = new URL(item.url);
+      return parsed.protocol === "https:" && engine.officialDomains.some(domain =>
+        parsed.hostname.toLowerCase() === domain || parsed.hostname.toLowerCase().endsWith("." + domain)
+      );
+    } catch { return false; }
+  }).slice(0, 4);
+  if (!results.length) return [];
+  let extracted = new Map<string,string>();
+  try {
+    const extraction = await fetch("https://api.tavily.com/extract", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ api_key: apiKey, urls: results.map((item: any) => item.url), extract_depth: "basic", format: "markdown" }),
+      cache: "no-store", signal: AbortSignal.timeout(30000),
+    });
+    if (extraction.ok) {
+      const payload = await extraction.json();
+      for (const item of (payload.results || []) as Array<{url?:string;raw_content?:string}>) {
+        if (item.url && item.raw_content) extracted.set(item.url, item.raw_content.slice(0, 40000));
+      }
+    }
+  } catch { /* Continue with search snippets if extraction is temporarily unavailable. */ }
+  return results.map((item: any) => ({
+    url: item.url, title: String(item.title || "Official recruitment notice").slice(0,240),
+    text: extracted.get(item.url) || String(item.content || ""), score: typeof item.score === "number" ? item.score : null,
+  })).filter((item: any) => item.text && NOTICE_TERMS.test(item.title + " " + item.url + " " + item.text.slice(0,10000)));
+}
+
 async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> {
   const discovered: {url:string;title:string;text:string}[] = [];
   const failures: string[] = [];
+  try {
+    const searched = await tavilyDiscover(engine);
+    for (const item of searched) {
+      if (!discovered.some(existing => existing.url === item.url)) discovered.push(item);
+    }
+  } catch (error) {
+    failures.push("Tavily: " + (error instanceof Error ? error.message : "search failed"));
+  }
   for (const domain of engine.officialDomains.slice(0,2)) {
     const root = "https://" + domain + "/";
     const candidates = [root, "https://" + domain + "/sitemap.xml"];
@@ -101,7 +152,7 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
       }
     }
   }
-  const selected=discovered.slice(0,2);
+  const selected=discovered.slice(0,4);
   const now=new Date().toISOString();
   const notices:NoticeEvidence[]=[];
   for(const item of selected){
@@ -119,7 +170,7 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
     notices.push({
       engineKey:engine.key,examName:engine.label,title,url:item.url,domain,
       text:body.slice(0,12000),chunks,retrievedAt:now,dates:extractFields(body),
-      status:"discovery_lead",sourceScore:null,signals:classifySignals(title+" "+body),
+      status:"discovery_lead",sourceScore:typeof (item as any).score === "number" ? (item as any).score : null,signals:classifySignals(title+" "+body),
     });
   }
   return {engineKey:engine.key,notices,error:failures.length?failures.slice(0,2).join("; "):undefined};
