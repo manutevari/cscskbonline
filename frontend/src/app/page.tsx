@@ -2,13 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 
-const UPDATES = [
-  { color: "#78d64b", text: "PMGDISHA Registration Open" },
-  { color: "#ff8a00", text: "Ayushman Card Update" },
-  { color: "#0b72e7", text: "Voter ID Special Drive" },
-  { color: "#ffc107", text: "PM Kisan eKYC Last Date Extended" },
-  { color: "#e855e8", text: "New Aadhaar Correction Portal Live" },
-];
+const UPDATES = [];
 
 const SERVICES = [
   { icon: "📋", color: "#ff8a00", bg: "rgba(255,138,0,0.15)", title: "Government Forms", desc: "Explore CSC government services, documents, and application assistance", href: "#government-service-details" },
@@ -192,7 +186,7 @@ export default function Home() {
       <div className="updates-bar updates-bar-live">
         <div className="updates-label">
           <span className="updates-dot" style={{ background: "#ff8a00" }} />
-          Official Scheme Updates:
+          Scheme Information:
         </div>
         <div className="updates-track">
           {schemeUpdates.length > 0
@@ -202,12 +196,7 @@ export default function Home() {
                   {u.title}{u.date ? ` · ${new Date(u.date).toLocaleDateString("en-IN")}` : ""}
                 </a>
               ))
-            : [...UPDATES, ...UPDATES].map((u, i) => (
-                <span key={i} className="update-item">
-                  <span className="update-dot" style={{ background: u.color }} />
-                  {u.text}
-                </span>
-              ))}
+            : <span className="update-item">Scheme availability, eligibility, and dates can change. Please verify current details on the relevant official portal.</span>}
         </div>
         <a href={schemeUpdates.length > 0 ? "https://pib.gov.in/" : "https://csc.gov.in/"} target="_blank" rel="noopener noreferrer" className="btn-view-all">
           View All →
@@ -224,24 +213,24 @@ export default function Home() {
               <h1 className="hero-csc">CSC</h1>
               <h2 className="hero-center-name">Ankit Tiwari CSC Center</h2>
               <p className="hero-tagline">
-                Your trusted partner for Digital India services, Government schemes, and online solutions.
+                Information and assistance for Digital India services, government schemes, and online solutions.
               </p>
               <div className="hero-badges">
                 <div className="hero-badge">
                   <span>🛡️</span>
-                  <div><b>Trusted</b><span>CSC Center</span></div>
+                  <div><b>Local</b><span>CSC Center</span></div>
                 </div>
                 <div className="hero-badge">
                   <span>📋</span>
-                  <div><b>100+</b><span>Services</span></div>
+                  <div><b>CSC</b><span>Service Guidance</span></div>
                 </div>
                 <div className="hero-badge">
                   <span>⚡</span>
-                  <div><b>Fast & Easy</b><span>Solutions</span></div>
+                  <div><b>Online</b><span>Service Information</span></div>
                 </div>
                 <div className="hero-badge">
                   <span>🔒</span>
-                  <div><b>Secure</b><span>& Reliable</span></div>
+                  <div><b>Privacy</b><span>Information</span></div>
                 </div>
               </div>
             </div>
@@ -260,7 +249,7 @@ export default function Home() {
                 <div>
                   <div className="center-name">
                     Ankit Tiwari CSC Center
-                    <span className="verified-icon">✓</span>
+                    
                   </div>
                   <p className="center-sub">Digital India • Power To Empower</p>
                 </div>
@@ -559,10 +548,12 @@ export default function Home() {
           </div>
 
           <div className="footer-bottom">
-            <span>© 2024 CSC. All rights reserved.</span>
-            <div style={{ display: "flex", gap: "1.5rem" }}>
+            <span>© 2026 Ankit Tiwari CSC Center. All rights reserved.</span>
+            <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+              <a href="/about">About Us</a>
+              <a href="/contact">Contact</a>
               <a href="/privacy">Privacy Policy</a>
-              <a href="/privacy">Privacy &amp; Terms</a>
+              <a href="/disclaimer">Disclaimer</a>
             </div>
           </div>
         </div>
