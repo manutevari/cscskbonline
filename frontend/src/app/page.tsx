@@ -419,10 +419,10 @@ export default function Home() {
               <span>💬</span> Google Reviews
             </div>
             <p style={{ color: "var(--muted)", margin: "0 0 1rem", lineHeight: 1.6 }}>
-              Genuine reviews shared by our customers. Open each review on Google Maps to see the original reviewer details and feedback.
+              Read customer feedback directly on Google Maps. Review text, reviewer names, ratings, average rating, and review count are not reproduced here unless fetched from an authorized live Google source.
             </p>
             <div className="reviews-grid">
-              {GOOGLE_REVIEW_LINKS.map((url, index) => (
+              {GOOGLE_REVIEW_LINKS.map((url) => (
                 <a
                   key={url}
                   href={url}
@@ -431,13 +431,12 @@ export default function Home() {
                   className="review-card"
                   style={{ display: "block", textDecoration: "none", color: "inherit" }}
                 >
-                  <div className="stars" aria-label="5-star rating">{"★★★★★"}</div>
-                  <p className="review-text">Original Google Review #{index + 1}</p>
+                  <div className="reviewer-avatar">G</div>
+                  <p className="review-text">Open customer review on Google Maps</p>
                   <div className="review-author-row">
-                    <div className="reviewer-avatar">G</div>
                     <div>
-                      <div className="reviewer-name">View on Google Maps</div>
-                      <div className="reviewer-location">Open original review ↗</div>
+                      <div className="reviewer-name">Google Maps</div>
+                      <div className="reviewer-location">View original feedback ↗</div>
                     </div>
                   </div>
                 </a>
@@ -548,7 +547,7 @@ export default function Home() {
           </div>
 
           <div className="footer-bottom">
-            <span>© 2026 Ankit Tiwari CSC Center. All rights reserved.</span>
+            <span>© {new Date().getFullYear()} Ankit Tiwari CSC Center. All rights reserved.</span>
             <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
               <a href="/about">About Us</a>
               <a href="/contact">Contact</a>
