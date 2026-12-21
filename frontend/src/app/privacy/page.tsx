@@ -2,45 +2,63 @@ import Link from "next/link";
 
 export const metadata = {
   title: "Privacy Policy | CSCSKB Online",
-  description: "Privacy information for visitors using CSCSKB Online.",
+  description: "Privacy notice and personal data request information for CSCSKB Online.",
 };
 
 export default function PrivacyPolicyPage() {
   return (
     <main style={{ maxWidth: 900, margin: "0 auto", padding: "48px 24px", lineHeight: 1.8 }}>
       <nav style={{ marginBottom: 24 }}><Link href="/">← Home</Link></nav>
-      <h1>Privacy Policy</h1>
-      <p><strong>Last updated: December 18, 2026</strong></p>
-      <p>This Privacy Policy explains how CSCSKB Online (“we”, “our”, or “the website”) may collect, use, and protect information when you visit cscskb.online or use its tools and services.</p>
-      <h2>Information you provide</h2>
-      <p>If you contact us, request assistance, or use an appointment or token feature, you may provide information such as your name, phone number, email address, appointment details, or the information you choose to include in your message. Please do not submit Aadhaar numbers, passwords, OTPs, bank details, or other sensitive personal information through general contact forms or messages unless a specific authorized process expressly requires it.</p>
-      <h2>Information collected automatically</h2>
-      <p>Like many websites, our hosting, security, analytics, or advertising services may process technical information such as browser type, device information, pages visited, approximate location derived from IP address, and usage events. The exact information depends on the services enabled on the website.</p>
-      <h2>Cookies, analytics and advertising</h2>
-      <p>The website may use cookies or similar technologies for functionality, analytics, security, and advertising. Google Analytics and Google AdSense may be used on this website. These providers may use cookies or other identifiers in accordance with their own policies. You can manage cookies through your browser settings and review Google’s privacy and advertising controls.</p>
-      <h2>How information may be used</h2>
+      <h1>Privacy Policy & Personal Data Notice</h1>
+      <p><strong>Last updated: December 21, 2026</strong></p>
+      <p>CSCSKB Online (cscskb.online), operated as a privately managed website by Ankit Tiwari CSC Center in Shikohabad, explains below how personal data may be handled when you visit the website, contact us, use an appointment/token feature, or submit a privacy request. This website is not a government website; links to government portals are external.</p>
+
+      <h2>Who is responsible for website data?</h2>
+      <p>For personal data collected directly through this website, CSCSKB Online is responsible for deciding the purposes and means of processing. For a service accessed through an external government portal, that portal or its relevant provider may separately determine how data is handled.</p>
+
+      <h2>Personal data that may be collected</h2>
       <ul>
-        <li>To provide requested information, tools, appointments, or assistance.</li>
-        <li>To respond to inquiries and communicate about a request.</li>
-        <li>To maintain website security, troubleshoot issues, and improve usability.</li>
-        <li>To understand website usage and support advertising where enabled.</li>
-        <li>To comply with applicable legal obligations.</li>
+        <li>Contact/request details you choose to provide, such as name, email address, mobile number, message, and appointment or token details.</li>
+        <li>Technical and usage data processed by hosting/security services, such as IP address, browser/device details, request logs, and pages accessed.</li>
+        <li>Cookie or similar identifiers, where enabled by site functionality, analytics, or advertising providers.</li>
       </ul>
+      <p>We aim to request only information reasonably needed for the feature or inquiry. Do not send Aadhaar numbers, OTPs, passwords, UPI PINs, bank credentials, or sensitive identity documents through general website forms, chat, email, or phone. Use an authorized official service flow only where the relevant service specifically requires it.</p>
+
+      <h2>Purposes of processing</h2>
+      <ul>
+        <li>Responding to questions, feedback, corrections, and requests for assistance.</li>
+        <li>Operating appointment/token features and communicating about the request submitted.</li>
+        <li>Maintaining site functionality, security, preventing misuse, and diagnosing errors.</li>
+        <li>Measuring website usage or delivering advertising, if the relevant analytics/advertising tools are enabled.</li>
+        <li>Meeting applicable legal obligations and handling privacy requests.</li>
+      </ul>
+
+      <h2>Cookies, analytics, and advertising</h2>
+      <p>Cookies or similar technologies may be used for essential functionality, security, analytics, and advertising. Google Analytics and Google AdSense may be enabled on the website; the actual use depends on configuration. Third-party providers may process data under their own terms and privacy notices. You can manage browser cookie settings and use available Google privacy/ad controls. Where consent is legally required for a non-essential technology, it should be obtained before that technology is activated.</p>
+
       <h2>Sharing and service providers</h2>
-      <p>We do not sell personal information as a business practice. Information may be processed by hosting, analytics, advertising, communication, or technical service providers when necessary to operate the website, or disclosed when required by law. A request involving an external government or service portal may be subject to that provider’s own privacy terms.</p>
-      <h2>Data security and retention</h2>
-      <p>We take reasonable steps to protect information, but no internet transmission or storage system can be guaranteed completely secure. Information is retained only as reasonably needed for the purpose of the request, website operations, or applicable legal requirements.</p>
-      <h2>Your choices and requests</h2>
-      <p>You may contact us to ask about, correct, or request deletion of information you have provided, subject to applicable law and legitimate operational requirements. You may also control cookies through your browser.</p>
-      <h2>Children’s privacy</h2>
-      <p>This website is not intended to knowingly collect personal information from children without appropriate permission. If you believe a child has submitted information to us, please contact us.</p>
-      <h2>Third-party links</h2>
-      <p>Our pages may link to external websites. We are not responsible for their content or privacy practices. Please review their policies separately.</p>
-      <h2>Changes to this policy</h2>
-      <p>We may update this policy as website features or practices change. The “Last updated” date indicates the latest revision.</p>
-      <h2>Contact</h2>
-      <p>For privacy questions, contact CSCSKB Online at <a href="mailto:support@cscskb.online">support@cscskb.online</a> or call +91-8937887070.</p>
-      <p><Link href="/about">About Us</Link> · <Link href="/contact">Contact</Link> · <Link href="/">Home</Link></p>
+      <p>Personal data may be processed by website hosting, database, security, analytics, advertising, email, or other technical providers when needed for the purposes described above. We do not claim that no third-party processing occurs. Data may also be disclosed when required by applicable law. External government/service portals are governed by their own notices and practices.</p>
+
+      <h2>Retention and security</h2>
+      <p>We retain personal data only for as long as reasonably needed for the relevant purpose, request handling, security, or applicable legal requirements. Retention periods may differ by record type. Reasonable technical and organisational safeguards are used; however, no internet transmission or storage method can be guaranteed absolutely secure.</p>
+
+      <h2>Your privacy rights and how to submit a request</h2>
+      <p>Subject to applicable law and verification, you may request information about personal data processed by us, correction or updating, deletion where applicable, or raise a grievance about its handling. You may also withdraw consent for processing based on consent; withdrawal does not affect processing already carried out lawfully, and some records may need to be retained under law.</p>
+      <p>Use our <Link href="/privacy/data-deletion">Personal Data Request form</Link> to request access/correction or deletion. Do not include sensitive identifiers in the request. We may contact you to verify identity and will review the request before taking action; submitting the form does not trigger automatic deletion.</p>
+
+      <h2>Grievance redressal and privacy contact</h2>
+      <p>For privacy questions or grievances, contact the website operator at <a href="mailto:support@cscskb.online">support@cscskb.online</a> or call <a href="tel:+918937887070">+91 89378 87070</a>. Please describe the issue and the relevant website feature without sending sensitive personal data. We will acknowledge and address grievances within a reasonable period, subject to verification and applicable law. This contact is the website’s privacy/grievance contact; we do not represent it as a formally appointed Data Protection Officer.</p>
+
+      <h2>Children</h2>
+      <p>Website features are not intended to knowingly collect children’s personal data without the legally required conditions and safeguards. If you believe a child’s personal data was submitted improperly, contact us using the details above so we can review it.</p>
+
+      <h2>External links</h2>
+      <p>Links to third-party websites are provided for convenience. We do not control their content, cookies, or privacy practices; review their notices before using them.</p>
+
+      <h2>Policy updates</h2>
+      <p>This notice may be updated when website features, data practices, or applicable requirements change. The date above identifies the latest revision.</p>
+
+      <p><Link href="/about">About Us</Link> · <Link href="/contact">Contact</Link> · <Link href="/privacy/data-deletion">Personal Data Request</Link> · <Link href="/disclaimer">Disclaimer</Link> · <Link href="/">Home</Link></p>
     </main>
   );
 }
