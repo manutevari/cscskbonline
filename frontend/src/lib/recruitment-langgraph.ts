@@ -1,4 +1,4 @@
-import { Annotation, Send, StateGraph, START, END } from "@langchain/langgraph";
+import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import { randomUUID } from "node:crypto";
 import { RECRUITMENT_ENGINES, type RecruitmentEngine } from "@/lib/recruitment-engines";
 import { chunkNotice, type NoticeChunk } from "@/lib/recruitment-rag";
@@ -75,7 +75,20 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
   const finalUrl = response.url || url;
   if (new URL(finalUrl).hostname.toLowerCase() !== new URL(url).hostname.toLowerCase()) throw new Error("Official source redirected outside the requested host.");
   const type = response.headers.get("content-type") || "";
-  if (/pdf/i.test(type) || /\.pdf(?:$|[?#])/i.test(finalUrl)) return {text:"Official PDF notice is available at this URL. Review the original PDF for all dates, eligibility and conditions.",links:[]};
+  if (/pdf/i.test(type) || /\\.pdf(?:$|[?#])/i.test(finalUrl)) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > 18_000_000) throw new Error("PDF exceeds the 18 MB extraction limit.");
+    const pdf = await (pdfjsLib as any).getDocument({ data: bytes, useSystemFonts: true }).promise;
+    const pages: string[] = [];
+    for (let pageNo = 1; pageNo <= Math.min(pdf.numPages, 80); pageNo++) {
+      const page = await pdf.getPage(pageNo);
+      const pageContent = await page.getTextContent();
+      pages.push((pageContent.items || []).map((item: any) => typeof item.str === "string" ? item.str : "").join(" "));
+    }
+    const text = pages.join("\\n").replace(/\\s+/g, " ").trim();
+    if (!text) throw new Error("PDF contains no selectable text; scanned-image OCR is not yet supported.");
+    return { text: text.slice(0, 60000), links: [] };
+  }
   const html = (await response.text()).slice(0, 1_500_000);
   const text = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\s+/g," ").trim();
   return {text,links:extractLinks(html,finalUrl)};
@@ -87,7 +100,7 @@ async function tavilyDiscover(engine: RecruitmentEngine): Promise<{url:string;ti
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       api_key: apiKey, query: engine.discoveryQuery, search_depth: "basic",
-      max_results: 5, include_domains: engine.officialDomains, include_raw_content: false,
+      max_results: 5, include_domains: engine.officialDomains, include_raw_content: true,
     }),
     cache: "no-store", signal: AbortSignal.timeout(20000),
   });
@@ -103,23 +116,10 @@ async function tavilyDiscover(engine: RecruitmentEngine): Promise<{url:string;ti
     } catch { return false; }
   }).slice(0, 4);
   if (!results.length) return [];
-  let extracted = new Map<string,string>();
-  try {
-    const extraction = await fetch("https://api.tavily.com/extract", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ api_key: apiKey, urls: results.map((item: any) => item.url), extract_depth: "basic", format: "markdown" }),
-      cache: "no-store", signal: AbortSignal.timeout(30000),
-    });
-    if (extraction.ok) {
-      const payload = await extraction.json();
-      for (const item of (payload.results || []) as Array<{url?:string;raw_content?:string}>) {
-        if (item.url && item.raw_content) extracted.set(item.url, item.raw_content.slice(0, 40000));
-      }
-    }
-  } catch { /* Continue with search snippets if extraction is temporarily unavailable. */ }
   return results.map((item: any) => ({
     url: item.url, title: String(item.title || "Official recruitment notice").slice(0,240),
-    text: extracted.get(item.url) || String(item.content || ""), score: typeof item.score === "number" ? item.score : null,
+    text: String(item.raw_content || item.content || "").slice(0,40000),
+    score: typeof item.score === "number" ? item.score : null,
   })).filter((item: any) => item.text && NOTICE_TERMS.test(item.title + " " + item.url + " " + item.text.slice(0,10000)));
 }
 
@@ -176,32 +176,34 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
   return {engineKey:engine.key,notices,error:failures.length?failures.slice(0,2).join("; "):undefined};
 }
 
-const graph = new StateGraph(State)
-  .addNode("initialize", async (state) => ({ runId: state.runId || randomUUID() }))
-  .addNode("run_engine", async (state) => {
-    if (!state.engine) return { errors: ["Engine dispatch missing engine configuration."] };
-    const result = await discoverEngine(state.engine);
-    return {
-      engineResults: [result], notices: result.notices,
-      pendingReview: result.notices.map(n => ({ ...n, status: "pending_review" as const })),
-      errors: result.error ? [state.engine.key + ": " + result.error] : [],
-    };
-  })
-  .addNode("post_create_prepare", async (state) => ({
-    completedAt: new Date().toISOString(),
-    // Post Create is deliberately a review queue until the real Supabase schema is verified.
-    pendingReview: state.notices.filter(n => n.status === "discovery_lead").map(n => ({ ...n, status: "pending_review" as const })),
-  }))
-  .addEdge(START, "initialize")
-  .addConditionalEdges("initialize", (state) =>
-    RECRUITMENT_ENGINES.map(engine => new Send("run_engine", { runId: state.runId, engine, engineResults: [], notices: [], pendingReview: [], errors: [] })),
-  )
-  .addEdge("run_engine", "post_create_prepare")
-  .addEdge("post_create_prepare", END);
-
+// Bounded, rotating daily scan slice keeps the job inside the serverless timeout.
 export async function runRecruitmentGraph() {
-  const compiled = graph.compile();
-  return await compiled.invoke({
-    runId: randomUUID(), engineResults: [], notices: [], pendingReview: [], errors: [],
-  }, { recursionLimit: 100 });
+  const runId = randomUUID();
+  const dayIndex = Math.floor(Date.now() / 86_400_000);
+  const engineCount = RECRUITMENT_ENGINES.length;
+  const dailyCount = Math.min(8, engineCount);
+  const start = (dayIndex * dailyCount) % engineCount;
+  const selected = Array.from({ length: dailyCount }, (_, index) => RECRUITMENT_ENGINES[(start + index) % engineCount]);
+  const engineResults: EngineResult[] = [];
+  const notices: NoticeEvidence[] = [];
+  const errors: string[] = [];
+  let cursor = 0;
+  const worker = async () => {
+    while (true) {
+      const index = cursor++;
+      if (index >= selected.length) return;
+      const engine = selected[index];
+      try {
+        const result = await discoverEngine(engine);
+        engineResults.push(result);
+        notices.push(...result.notices);
+        if (result.error) errors.push(engine.key + ": " + result.error);
+      } catch (error) {
+        errors.push(engine.key + ": " + (error instanceof Error ? error.message : "discovery failed"));
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, selected.length) }, () => worker()));
+  const pendingReview = notices.map(notice => ({ ...notice, status: "pending_review" as const }));
+  return { runId, engineResults, notices, pendingReview, errors, completedAt: new Date().toISOString() };
 }
