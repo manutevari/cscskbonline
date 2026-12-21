@@ -44,10 +44,10 @@ const GOOGLE_REVIEW_LINKS = [
 ];
 
 const STATS = [
-  { icon: "📋", value: "100+", label: "Services" },
-  { icon: "😊", value: "5000+", label: "Happy Customers" },
-  { icon: "🎧", value: "24/7", label: "Support" },
-  { icon: "✅", value: "100%", label: "Satisfaction" },
+  { icon: "📋", value: "CSC", label: "Service Guidance" },
+  { icon: "🗣️", value: "Hindi / English", label: "Languages" },
+  { icon: "🕘", value: "9 AM – 7 PM", label: "Listed Center Hours" },
+  { icon: "📍", value: "Shikohabad", label: "Local Center" },
 ];
 
 const MAP_QUERY = "Purana+Bijli+Office,+Agra+Road,+near+Roadways+Bus+Stand,+Shikohabad,+Uttar+Pradesh+283135";
