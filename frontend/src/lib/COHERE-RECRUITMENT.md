@@ -19,6 +19,10 @@ Never expose these variables in client-side code or NEXT_PUBLIC variables.
 - `cohere-recruitment.ts` exports the Parse OCR helper. The graph now rasterizes up to five pages from PDFs with very little selectable text using `@napi-rs/canvas`, converts each page to PNG data URI, and sends it to Cohere Parse. The PDF scan and image payload are bounded.
 - Cohere output is an unverified candidate only. Public verified-date feed must continue to require official evidence and review/adjudication.
 
-## Follow-up needed for full scanned-PDF OCR
+## OCR flow and safeguards
 
-Render scanned PDF pages to PNG/JPEG data URIs (bounded page count and image size), call `parseRecruitmentNoticeImage` when PDF.js text is absent/low quality, then pass the returned text into the existing `chunkNotice` and date-extraction path. Keep an explicit human-review gate for conflicting or uncertain candidates.
+- PDF download is capped at 18 MB.
+- PDF.js examines at most 12 pages for selectable text; OCR fallback rasterizes at most 5 pages at scale 1.35.
+- OCR triggers only when fewer than 80 non-whitespace selectable characters are extracted and `COHERE_API_KEY` is configured.
+- PNG images are sent to Cohere Parse; resulting text continues through the existing chunker and Command date extraction fallback.
+- Model output remains candidate-only; official evidence verification and human review remain required.
