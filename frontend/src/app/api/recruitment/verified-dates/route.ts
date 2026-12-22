@@ -34,7 +34,7 @@ async function readDatabaseRecords() {
   if (!base || !key) return null;
   const url = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_documents");
   url.searchParams.set("select", "organization,candidate_dates,source_url,verification_status");
-  url.searchParams.set("verification_status", "eq.verified");
+  url.searchParams.set("verification_status", "in.(verified,pending_review)");
   url.searchParams.set("order", "verified_at.desc");
   url.searchParams.set("limit", "500");
   const response = await fetch(url, {
@@ -45,12 +45,16 @@ async function readDatabaseRecords() {
   const rows = await response.json();
   return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
     if (typeof row.organization !== "string" || !isOfficialUrl(row.source_url)) return [];
+    const isVerified = row.verification_status === "verified";
     const fields: Record<string, string> = {};
+    const dateStatuses: Record<string, "verified" | "unverified"> = {};
     for (const field of DATE_FIELDS) {
       const entry = row.candidate_dates?.[field];
-      // Legacy date strings are retained as dates on verified records.
+      // Legacy date strings are shown for verified records and clearly marked
+      // unverified for pending-review records, only when the row source is official.
       if (validDate(entry)) {
         fields[field] = entry;
+        dateStatuses[field] = isVerified ? "verified" : "unverified";
         continue;
       }
       // Expected dates are shown only when the record carries a rationale and
@@ -60,9 +64,10 @@ async function readDatabaseRecords() {
           && typeof entry.rationale === "string" && entry.rationale.trim()
           && isOfficialUrl(entry.source_url || row.source_url)) {
         fields[field] = "Expected (Tentative): " + entry.date;
+        dateStatuses[field] = isVerified ? "unverified" : "unverified";
       }
     }
-    return Object.keys(fields).length ? [{ exam: row.organization, fields, sourceUrl: row.source_url }] : [];
+    return Object.keys(fields).length ? [{ exam: row.organization, fields, dateStatuses, verificationStatus: isVerified ? "verified" : "unverified", sourceUrl: row.source_url }] : [];
   });
 }
 
@@ -86,11 +91,13 @@ export async function GET() {
     const records = parsed.flatMap((candidate: any) => {
       if (!candidate || typeof candidate.exam !== "string" || !candidate.exam.trim()) return [];
       const fields: Record<string, string> = {};
+      const dateStatuses: Record<string, "verified" | "unverified"> = {};
       for (const field of DATE_FIELDS) {
         const entry = candidate.fields?.[field];
         const evidence = candidate.evidence?.[field];
         if (validDate(entry) && evidence?.verified === true && isOfficialUrl(evidence?.url)) {
           fields[field] = entry;
+          dateStatuses[field] = "verified";
           continue;
         }
         const expected = candidate.expected?.[field];
@@ -98,9 +105,10 @@ export async function GET() {
             && typeof expected.rationale === "string" && expected.rationale.trim()
             && isOfficialUrl(expected.url)) {
           fields[field] = "Expected (Tentative): " + expected.date;
+          dateStatuses[field] = "unverified";
         }
       }
-      return Object.keys(fields).length ? [{ exam: candidate.exam.trim(), fields }] : [];
+      return Object.keys(fields).length ? [{ exam: candidate.exam.trim(), fields, dateStatuses, verificationStatus: "verified" }] : [];
     });
     return NextResponse.json(
       { updatedAt: new Date().toISOString(), records, status: "manual_verified_fallback" },
