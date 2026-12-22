@@ -28,7 +28,7 @@ const State = Annotation.Root({
 const DATE = "(?:\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}|\\d{1,2}\\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+\\d{4})";
 function labeledDate(text: string, labels: string[]): string | null {
   for (const label of labels) {
-    const match = text.match(new RegExp(label + "[^\\n.]{0,180}?(" + DATE + ")", "i"));
+    const match = text.match(new RegExp(label + "[^\\n]{0,240}?(" + DATE + ")", "i"));
     if (match?.[1]) return match[1].trim();
   }
   return null;
