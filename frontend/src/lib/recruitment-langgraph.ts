@@ -3,7 +3,7 @@ import { Annotation } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
 import { RECRUITMENT_ENGINES, type RecruitmentEngine } from "@/lib/recruitment-engines";
 import { chunkNotice, type NoticeChunk } from "@/lib/recruitment-rag";
-import { extractRecruitmentDatesWithCohere } from "@/lib/cohere-recruitment";
+import { extractRecruitmentDatesWithCohere, parseRecruitmentNoticeImage } from "@/lib/cohere-recruitment";
 
 export type NoticeEvidence = {
   engineKey: string; examName: string; title: string; url: string; domain: string;
@@ -82,13 +82,33 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
     if (bytes.byteLength > 18_000_000) throw new Error("PDF exceeds the 18 MB extraction limit.");
     const pdf = await (pdfjsLib as any).getDocument({ data: bytes, useSystemFonts: true }).promise;
     const pages: string[] = [];
-    for (let pageNo = 1; pageNo <= Math.min(pdf.numPages, 80); pageNo++) {
+    let selectableChars = 0;
+    for (let pageNo = 1; pageNo <= Math.min(pdf.numPages, 12); pageNo++) {
       const page = await pdf.getPage(pageNo);
       const pageContent = await page.getTextContent();
-      pages.push((pageContent.items || []).map((item: any) => typeof item.str === "string" ? item.str : "").join(" "));
+      const pageText = (pageContent.items || []).map((item: any) => typeof item.str === "string" ? item.str : "").join(" ").trim();
+      pages.push(pageText);
+      selectableChars += pageText.replace(/\s/g, "").length;
     }
-    const text = pages.join("\\n").replace(/\\s+/g, " ").trim();
-    if (!text) throw new Error("PDF contains no selectable text; scanned-image OCR is not yet supported.");
+    let text = pages.join("\n").replace(/\s+/g, " ").trim();
+    // OCR fallback: rasterize bounded pages and send page images to Cohere Parse.
+    if (selectableChars < 80 && process.env.COHERE_API_KEY) {
+      const canvasModule = await import("@napi-rs/canvas");
+      const ocrPages: string[] = [];
+      for (let pageNo = 1; pageNo <= Math.min(pdf.numPages, 5); pageNo++) {
+        const page = await pdf.getPage(pageNo);
+        const viewport = page.getViewport({ scale: 1.35 });
+        const canvas = canvasModule.createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+        const context = canvas.getContext("2d");
+        await page.render({ canvas, canvasContext: context, viewport }).promise;
+        const dataUri = "data:image/png;base64," + canvas.toBuffer("image/png").toString("base64");
+        const parsedPage = await parseRecruitmentNoticeImage(dataUri);
+        if (parsedPage) ocrPages.push(parsedPage);
+      }
+      const ocrText = ocrPages.join("\n\n").trim();
+      if (ocrText.length > text.length) text = ocrText;
+    }
+    if (!text) throw new Error("PDF text extraction and Cohere OCR yielded no text.");
     return { text: text.slice(0, 60000), links: [] };
   }
   const html = (await response.text()).slice(0, 1_500_000);
