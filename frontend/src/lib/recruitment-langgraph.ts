@@ -3,6 +3,7 @@ import { Annotation } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
 import { RECRUITMENT_ENGINES, type RecruitmentEngine } from "@/lib/recruitment-engines";
 import { chunkNotice, type NoticeChunk } from "@/lib/recruitment-rag";
+import { extractRecruitmentDatesWithCohere } from "@/lib/cohere-recruitment";
 
 export type NoticeEvidence = {
   engineKey: string; examName: string; title: string; url: string; domain: string;
@@ -170,7 +171,7 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
     const chunks=chunkNotice(body,{noticeId:item.url,engineKey:engine.key,title,sourceUrl:item.url,sourceDomain:domain,retrievedAt:now});
     notices.push({
       engineKey:engine.key,examName:engine.label,title,url:item.url,domain,
-      text:body.slice(0,12000),chunks,retrievedAt:now,dates:extractFields(body),
+      text:body.slice(0,12000),chunks,retrievedAt:now,dates,
       status:"discovery_lead",sourceScore:typeof (item as any).score === "number" ? (item as any).score : null,signals:classifySignals(title+" "+body),
     });
   }
