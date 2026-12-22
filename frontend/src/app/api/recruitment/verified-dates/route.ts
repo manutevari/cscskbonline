@@ -35,14 +35,27 @@ async function readDatabaseRecords() {
   const url = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_documents");
   url.searchParams.set("select", "organization,candidate_dates,source_url,verification_status");
   url.searchParams.set("verification_status", "in.(verified,pending_review)");
-  url.searchParams.set("order", "verified_at.desc");
-  url.searchParams.set("limit", "500");
-  const response = await fetch(url, {
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
-    cache: "no-store", signal: AbortSignal.timeout(15000)
-  });
-  if (!response.ok) throw new Error("Verified recruitment records could not be loaded from PostgreSQL.");
-  const rows = await response.json();
+  url.searchParams.set("order", "verified_at.desc,organization.asc");
+  const batchSize = 500;
+  const rows: any[] = [];
+  // Fetch in ranges so the API is not limited to one 500-record response.
+  // Continue until PostgreSQL returns a short batch (or an empty batch).
+  for (let offset = 0; ; offset += batchSize) {
+    const response = await fetch(url, {
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        Range: `${offset}-${offset + batchSize - 1}`,
+        "Range-Unit": "items"
+      },
+      cache: "no-store", signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw new Error("Verified recruitment records could not be loaded from PostgreSQL.");
+    const batch = await response.json();
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    rows.push(...batch);
+    if (batch.length < batchSize) break;
+  }
   return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
     if (typeof row.organization !== "string" || !isOfficialUrl(row.source_url)) return [];
     const isVerified = row.verification_status === "verified";
