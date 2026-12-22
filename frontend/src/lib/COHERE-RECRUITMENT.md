@@ -16,7 +16,7 @@ Never expose these variables in client-side code or NEXT_PUBLIC variables.
 - For date fields missing from regex extraction, graph calls Cohere Command structured JSON extraction.
 - Existing regex date candidates take precedence; Command candidates fill only null fields.
 - Existing chunking, overlap, content hashes, metadata and pending-review flow remain unchanged.
-- `cohere-recruitment.ts` also exports a Parse helper for OCR on rendered page images. Cohere Parse accepts image data URI input, not raw PDF bytes; PDF page rendering must happen first. That Parse helper is not yet connected into the PDF.js scanned-document failure path.
+- `cohere-recruitment.ts` exports the Parse OCR helper. The graph now rasterizes up to five pages from PDFs with very little selectable text using `@napi-rs/canvas`, converts each page to PNG data URI, and sends it to Cohere Parse. The PDF scan and image payload are bounded.
 - Cohere output is an unverified candidate only. Public verified-date feed must continue to require official evidence and review/adjudication.
 
 ## Follow-up needed for full scanned-PDF OCR
