@@ -32,7 +32,7 @@ class SemanticChunker:
 
     @staticmethod
     def _sentences(text: str) -> list[tuple[str, int, int]]:
-        spans = [(m.group().strip(), m.start(), m.end()) for m in re.finditer(r".+?(?:[.!?।]+(?=\\s|$)|\\n{2,}|$)", text, re.S)]
+        spans = [(m.group().strip(), m.start(), m.end()) for m in re.finditer(r".+?(?:[.!?।]+(?=\s|$)|\n{2,}|$)", text, re.S)]
         return [(s, a, b) for s, a, b in spans if s]
 
     def chunk(self, text: str) -> list[SemanticChunk]:
