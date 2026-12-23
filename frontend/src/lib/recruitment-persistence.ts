@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { NoticeEvidence } from "@/lib/recruitment-langgraph";
+import { extractContextualRecruitmentDates } from "@/lib/recruitment-date-extractor";
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -93,7 +94,19 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       );
       const documentId = Array.isArray(documentRows) ? documentRows[0]?.id : documentRows?.id;
       if (!documentId) throw new Error("Document upsert returned no document ID.");
-      const parts = notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1400),contentHash:sha(fullText.slice(0,1400)),metadata:{}}];
+      // Cohere contextual extraction is attached to persisted source documents.
+      // Candidate observations remain pending_review; this path never publishes dates.
+      if (!unchangedVerified && process.env.COHERE_API_KEY) {
+        const extractionChunks = (notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1200)}])
+          .map((part:any) => ({ chunkId: `${documentId}:${part.chunkIndex}`, pageNumber: Number(part.metadata?.pageNumber) || 1, text: String(part.text).slice(0,1200) }));
+        const observations = await extractContextualRecruitmentDates(extractionChunks);
+        if (observations.length) {
+          await rest("recruitment_date_extractions?on_conflict=source_document_id,field_name,original_date,page_number,chunk_id", "POST",
+            observations.map(item => ({ recruitment_id: documentId, source_document_id: documentId, ...item })),
+            "resolution=ignore-duplicates,return=minimal");
+        }
+      }
+      const parts = notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1200),contentHash:sha(fullText.slice(0,1200)),metadata:{}}];
       if (parts.length) {
         const vectors = OPENAI_KEY ? await embeddings(parts.map(p=>p.text)) : parts.map(() => null);
         const rows = parts.map((part,i)=>({
