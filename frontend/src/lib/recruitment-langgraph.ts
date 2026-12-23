@@ -3,6 +3,7 @@ import { Annotation } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
 import { RECRUITMENT_ENGINES, type RecruitmentEngine } from "@/lib/recruitment-engines";
 import { chunkNotice, type NoticeChunk } from "@/lib/recruitment-rag";
+import { processRecruitmentBatch } from "@/lib/recruitment-batch";
 
 export type NoticeEvidence = {
   engineKey: string; examName: string; title: string; url: string; domain: string;
@@ -206,6 +207,11 @@ export async function runRecruitmentGraph() {
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, selected.length) }, () => worker()));
+  // Fan-in: route, classify, clean, validate and deduplicate all discovered notices in bounded batches.
+  const batch = processRecruitmentBatch(notices);
+  notices.length = 0;
+  notices.push(...batch.notices);
+  errors.push(...batch.report.failures.map(item => item.sourceUrl + ": " + item.reason));
   const pendingReview = notices.map(notice => ({ ...notice, status: "pending_review" as const }));
-  return { runId, engineResults, notices, pendingReview, errors, completedAt: new Date().toISOString() };
+  return { runId, engineResults, notices, pendingReview, errors, batchReport: batch.report, completedAt: new Date().toISOString() };
 }
