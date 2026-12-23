@@ -108,7 +108,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         source_title: notice.title, source_type: "official_primary",
         evidence_status: "pending_review", excerpt: fullText.slice(0,1800),
         retrieved_at: notice.retrievedAt, content_hash: contentHash,
-        metadata: { engineKey: notice.engineKey, sourceScore: notice.sourceScore, candidateDates, signals: notice.signals || [] }
+        metadata: { engineKey: notice.engineKey, sourceScore: notice.sourceScore, candidateDates, dateEvidence: notice.dateEvidence || [], signals: notice.signals || [] }
       },"return=minimal");
       const eventFingerprint = sha(`discovery|${documentId}|${contentHash}`);
       const events = await rest("recruitment_events?on_conflict=fingerprint","POST",{
