@@ -12,7 +12,7 @@ export type RecruitmentLLMDateResult = {
   evidence: Array<{ field: string; rawDateText: string; excerpt: string }>;
 };
 
-const MODEL = process.env.RECRUITMENT_OPENROUTER_MODEL || "openai/gpt-4.1-mini";
+const MODELS = [\n  process.env.RECRUITMENT_OPENROUTER_MODEL || process.env.OPENROUTER_MODEL || "z-ai/glm-5.3-flash",\n  process.env.OPENROUTER_FALLBACK_MODEL || "deepseek/deepseek-v4.1-flash",\n  process.env.OPENROUTER_SECOND_FALLBACK_MODEL || "google/gemini-2.5-flash",\n];
 
 export async function extractRecruitmentDatesWithOpenRouter(
   text: string,
@@ -30,7 +30,7 @@ export async function extractRecruitmentDatesWithOpenRouter(
       "X-Title": "CSCSKB Online Recruitment Dates Pipeline",
     },
     body: JSON.stringify({
-      model: MODEL,
+      models: MODELS,
       temperature: 0,
       max_tokens: 1800,
       response_format: { type: "json_object" },
