@@ -67,6 +67,36 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
+      // Public-facing date leads from non-official sources are persisted as unconfirmed,
+      // with source provenance and scan timestamps; they are never marked verified here.
+      const officialHosts = new Set([
+        "ssc.gov.in","uppsc.up.nic.in","uppsc.up.gov.in","upsssc.gov.in","uppbpb.gov.in",
+        "rrbapply.gov.in","rrbcdg.gov.in","upessc.up.gov.in","apply.upessc.org","nta.ac.in",
+        "ctet.nic.in","cbse.gov.in","nielit.gov.in","upsc.gov.in","ibps.in","sbi.co.in",
+        "rbi.org.in","joinindianarmy.nic.in","joinindiannavy.gov.in","agnipathvayu.cdac.in",
+        "upmsp.edu.in","navodaya.gov.in","licindia.in","updeled.gov.in","allahabadhighcourt.in",
+        "cpct.mp.gov.in","rkcl.in"
+      ]);
+      const isOfficialSource = [...officialHosts].some(host => sourceDomain === host || sourceDomain.endsWith("." + host));
+      if (!isOfficialSource) {
+        const titleYear = notice.title.match(/\\b(20[0-3]\\d)\\b/);
+        const cycleKey = titleYear ? `${notice.engineKey}-${titleYear[1]}` : null;
+        const fieldMapping: Record<string,string> = {
+          formStartDate:"start",lastDate:"last",correctionDate:"correction",
+          examDate:"examDate",admitCardDate:"admit",resultDate:"result"
+        };
+        for (const [sourceField, publicField] of Object.entries(fieldMapping)) {
+          const date = cleanDate(extracted[sourceField]);
+          if (!date) continue;
+          const fingerprint = sha(`${notice.engineKey}| ${cycleKey || "latest"}|${publicField}|${date}|${notice.url}`.replace("| ","|"));
+          await rest("recruitment_date_claims?on_conflict=fingerprint","POST",{
+            fingerprint, organization:notice.examName, engine_key:notice.engineKey, cycle_key:cycleKey,
+            date_field:publicField, candidate_date:date, source_url:notice.url, source_domain:sourceDomain,
+            source_title:notice.title, source_type:"secondary_search", claim_status:"unconfirmed",
+            last_seen_at:notice.retrievedAt, updated_at:new Date().toISOString()
+          },"resolution=merge-duplicates,return=minimal");
+        }
+      }
       const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number&limit=1", "GET");
       const existing = Array.isArray(existingRows) ? existingRows[0] : null;
       const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
