@@ -168,6 +168,7 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
     }
     if(!body || !NOTICE_TERMS.test(item.title+" "+item.url+" "+body.slice(0,10000))) continue;
     const title=item.title.slice(0,240);
+    const llmDates = await extractRecruitmentDatesWithOpenRouter(body, title).catch(() => null);
     const domain=new URL(item.url).hostname.toLowerCase();
     const chunks=chunkNotice(body,{noticeId:item.url,engineKey:engine.key,title,sourceUrl:item.url,sourceDomain:domain,retrievedAt:now});
     notices.push({
