@@ -96,7 +96,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       if (!documentId) throw new Error("Document upsert returned no document ID.");
       // Cohere contextual extraction is attached to persisted source documents.
       // Candidate observations remain pending_review; this path never publishes dates.
-      if (!unchangedVerified && process.env.COHERE_API_KEY) {
+      if (!unchangedVerified && (process.env.COHERE_API_KEY || process.env.CO_API_KEY || process.env.cohere_api_key)) {
         const extractionChunks = (notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1200)}])
           .map((part:any) => ({ chunkId: `${documentId}:${part.chunkIndex}`, pageNumber: Number(part.metadata?.pageNumber) || 1, text: String(part.text).slice(0,1200) }));
         const observations = await extractContextualRecruitmentDates(extractionChunks);
