@@ -51,7 +51,10 @@ export default function JobsExamDashboard(){
  const [section,setSection]=useState("All"),[sectionFilters,setSectionFilters]=useState({All:{category:"All Categories",search:"",dateStatus:"all",sort:"recent"},Old:{category:"All Categories",search:"",dateStatus:"all",sort:"recent"}}),[selected,setSelected]=useState("");
  const currentFilter=sectionFilters[section]||{category:"All Categories",search:"",dateStatus:"all",sort:"recent"};
  const updateSectionFilter=(key,value)=>{setPage(1);setSectionFilters(previous=>({...previous,[section]:{...previous[section], [key]:value}}));};
- const [verifiedDates,setVerifiedDates]=useState({});\n const [askQuery,setAskQuery]=useState("");\n const [askAnswer,setAskAnswer]=useState(null);\n const [askBusy,setAskBusy]=useState(false);
+ const [verifiedDates,setVerifiedDates]=useState({});
+ const [askQuery,setAskQuery]=useState("");
+ const [askAnswer,setAskAnswer]=useState(null);
+ const [askBusy,setAskBusy]=useState(false);
  const [page,setPage]=useState(1);
  const [refreshing,setRefreshing]=useState(false),[lastRefresh,setLastRefresh]=useState(null),[refreshError,setRefreshError]=useState(""),[feedStatus,setFeedStatus]=useState("loading");
  const loadVerifiedDates=async()=>{
