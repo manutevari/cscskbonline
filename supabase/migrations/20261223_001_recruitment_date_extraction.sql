@@ -23,7 +23,8 @@ create table if not exists public.recruitment_date_extractions (
     check (verification_status in ('pending_review','verified','rejected','conflicting')),
   verified_at timestamptz,
   verified_by text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint recruitment_date_extractions_observation_unique unique (source_document_id, field_name, original_date, page_number, chunk_id)
 );
 
 create index if not exists recruitment_date_extractions_review_idx
