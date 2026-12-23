@@ -67,15 +67,28 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
-      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash&limit=1", "GET");
+      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number&limit=1", "GET");
       const existing = Array.isArray(existingRows) ? existingRows[0] : null;
       const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
       const nextVerificationStatus = unchangedVerified ? "verified" : "pending_review";
-      const candidateDates = Object.fromEntries([
+      const extractedCandidateDates = Object.fromEntries([
         ["start", extracted.formStartDate], ["last", extracted.lastDate],
         ["correction", extracted.correctionDate], ["examDate", extracted.examDate],
         ["admit", extracted.admitCardDate], ["result", extracted.resultDate],
       ].map(([key, value]) => [key, cleanDate(value as string | null | undefined)]).filter(([, value]) => value !== null));
+      // A scan with no date extraction must not erase dates already captured from a notice.
+      const candidateDates = { ...(existing?.candidate_dates || {}), ...extractedCandidateDates };
+      const categoryByEngine: Record<string,string> = {
+        "ssc-cgl":"SSC","ssc-chsl":"SSC","ssc-mts":"SSC","ssc-gd":"SSC","ssc-cpo":"SSC","ssc-steno":"SSC",
+        "rrb-ntpc":"Railway","rrb-group-d":"Railway","rrb-alp-tech":"Railway",
+        "sbi-po-clerk":"Banking","ibps-po-clerk":"Banking","rbi-assistant-gradeb":"Banking","lic-aao":"Insurance",
+        "uppsc-pcs":"Uttar Pradesh State","upsssc-pet":"Uttar Pradesh State","upsssc-lekhpal-ja":"Uttar Pradesh State","up-police":"Uttar Pradesh State",
+        "ctet":"Teaching","uptet":"Teaching","super-tet-upessc-assistant-teacher":"Teaching","teacher-prt-tgt-pgt":"Teaching",
+        "army-agniveer-tes":"Defence","navy-agniveer":"Defence","airforce-agniveer":"Defence","nda-cds":"Defence",
+        "neet-jee-cuet":"Entrance","nvs-jnvst":"Entrance","school-boards":"School","ccc-cpct-rscit":"Computer","court-recruitment":"Courts"
+      };
+      const titleYear = notice.title.match(/\\b(20[0-3]\\d)\\b/);
+      const derivedCycleKey = titleYear ? `${notice.engineKey}-${titleYear[1]}` : null;
       const documentRows = await rest(
         "recruitment_documents?on_conflict=source_url",
         "POST",
@@ -84,7 +97,9 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
           engine_key: notice.engineKey, organization: notice.examName,
           jurisdiction: notice.engineKey.includes("up") || notice.engineKey.includes("super-tet") ? "State" : "India",
           state: notice.engineKey.includes("up") || notice.engineKey.includes("super-tet") ? "Uttar Pradesh" : null,
-          category: notice.engineKey.includes("teacher") || notice.engineKey.includes("ctet") || notice.engineKey.includes("tet") ? "Teaching" : null,
+          category: existing?.category || categoryByEngine[notice.engineKey] || null,
+          notice_number: existing?.notice_number || null, published_at: existing?.published_at || null,
+          exam_key: existing?.exam_key || notice.engineKey, cycle_key: existing?.cycle_key || derivedCycleKey,
           candidate_dates: candidateDates, raw_text: fullText.slice(0, 60000),
           content_hash: contentHash, verification_status: nextVerificationStatus,
           last_seen_at: notice.retrievedAt, updated_at: new Date().toISOString(),
@@ -110,18 +125,22 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         retrieved_at: notice.retrievedAt, content_hash: contentHash,
         metadata: { engineKey: notice.engineKey, sourceScore: notice.sourceScore, candidateDates, signals: notice.signals || [] }
       },"return=minimal");
-      const eventFingerprint = sha(`discovery|${documentId}|${contentHash}`);
-      const events = await rest("recruitment_events?on_conflict=fingerprint","POST",{
-        document_id: documentId, event_type: "new_discovery", fingerprint: eventFingerprint,
-        new_data: { title: notice.title, sourceUrl: notice.url, candidateDates, signals: notice.signals || [] },
-        evidence_status: "pending_review"
-      },"resolution=ignore-duplicates,return=representation");
-      const eventId = Array.isArray(events) ? events[0]?.id : events?.id;
-      if (eventId) {
-        await rest("recruitment_notification_queue?on_conflict=event_id,recipient_key,channel","POST",{
-          event_id:eventId, recipient_key:"owner_admin", channel:"in_app",
-          payload:{title:"New recruitment notice discovered",body:notice.title,url:notice.url,evidenceStatus:"pending_review"}
-        },"resolution=ignore-duplicates,return=minimal");
+      const eventType = existing ? (existing.content_hash === contentHash ? null : "content_changed") : "new_discovery";
+      if (eventType) {
+        const eventFingerprint = sha(`${eventType}|${documentId}|${contentHash}`);
+        const events = await rest("recruitment_events?on_conflict=fingerprint","POST",{
+          document_id: documentId, event_type: eventType, fingerprint: eventFingerprint,
+          previous_data: existing ? { contentHash: existing.content_hash, candidateDates: existing.candidate_dates || {} } : {},
+          new_data: { title: notice.title, sourceUrl: notice.url, contentHash, candidateDates, signals: notice.signals || [] },
+          evidence_status: "pending_review"
+        },"resolution=ignore-duplicates,return=representation");
+        const eventId = Array.isArray(events) ? events[0]?.id : events?.id;
+        if (eventId) {
+          await rest("recruitment_notification_queue?on_conflict=event_id,recipient_key,channel","POST",{
+            event_id:eventId, recipient_key:"owner_admin", channel:"in_app",
+            payload:{title:eventType === "new_discovery" ? "New recruitment notice discovered" : "Recruitment notice updated",body:notice.title,url:notice.url,evidenceStatus:"pending_review"}
+          },"resolution=ignore-duplicates,return=minimal");
+        }
       }
       saved++;
     } catch (error) {
