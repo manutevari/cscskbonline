@@ -102,7 +102,19 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         const observations = await extractContextualRecruitmentDates(extractionChunks);
         if (observations.length) {
           await rest("recruitment_date_extractions?on_conflict=source_document_id,field_name,original_date,page_number,chunk_id", "POST",
-            observations.map(item => ({ recruitment_id: documentId, source_document_id: documentId, ...item })),
+            observations.map(item => ({
+              recruitment_id: documentId,
+              source_document_id: documentId,
+              field_name: item.fieldName,
+              original_date: item.originalDate,
+              normalized_date: item.normalizedDate,
+              event: item.event,
+              evidence_text: item.evidenceText,
+              page_number: item.pageNumber,
+              chunk_id: item.chunkId,
+              confidence_score: item.confidenceScore,
+              verification_status: item.verificationStatus,
+            })),
             "resolution=ignore-duplicates,return=minimal");
         }
       }
