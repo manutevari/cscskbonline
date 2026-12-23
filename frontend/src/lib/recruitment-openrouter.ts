@@ -12,7 +12,11 @@ export type RecruitmentLLMDateResult = {
   evidence: Array<{ field: string; rawDateText: string; excerpt: string }>;
 };
 
-const MODELS = [\n  process.env.RECRUITMENT_OPENROUTER_MODEL || process.env.OPENROUTER_MODEL || "z-ai/glm-5.3-flash",\n  process.env.OPENROUTER_FALLBACK_MODEL || "deepseek/deepseek-v4.1-flash",\n  process.env.OPENROUTER_SECOND_FALLBACK_MODEL || "google/gemini-2.5-flash",\n];
+const MODELS = [
+  process.env.RECRUITMENT_OPENROUTER_MODEL || process.env.OPENROUTER_MODEL || "z-ai/glm-5.3-flash",
+  process.env.OPENROUTER_FALLBACK_MODEL || "deepseek/deepseek-v4.1-flash",
+  process.env.OPENROUTER_SECOND_FALLBACK_MODEL || "google/gemini-2.5-flash",
+];
 
 export async function extractRecruitmentDatesWithOpenRouter(
   text: string,
