@@ -34,8 +34,8 @@ export function normalizeNoticeText(input: string): string {
 export function chunkNotice(
   input: string,
   metadata: Omit<NoticeChunk["metadata"], "evidenceStatus">,
-  maxChars = 1400,
-  overlap = 180,
+  maxChars = 1200,
+  overlap = 200,
 ): NoticeChunk[] {
   const text = normalizeNoticeText(input);
   if (!text) return [];
