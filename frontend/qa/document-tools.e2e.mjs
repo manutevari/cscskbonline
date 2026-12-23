@@ -130,6 +130,16 @@ try {
     const status = await page.locator(".status").innerText().catch(() => "status unavailable");
     throw new Error("Password dialog closed but import progress was not exposed. Status: " + status);
   });
+  // Wait for PDF.js password resolution and page rendering to settle. Checking
+  // immediately after the intermediate "password submitted" status is a race.
+  await page.waitForFunction(() => {
+    const dialogText = Array.from(document.querySelectorAll('[role="dialog"]'))
+      .map(dialog => dialog.textContent || "")
+      .join(" ");
+    const status = document.querySelector(".status")?.textContent || "";
+    return dialogText.includes("View-only PDF preview")
+      || status.includes("image/PDF page(s) layout में जोड़ दिए गए");
+  }, { timeout: 30000 });
   const encryptedPreview = page.getByRole("dialog", { name: "View-only PDF preview" });
   const editableImportCompleted = await page.getByText(/image\/PDF page\(s\) layout में जोड़ दिए गए/i).isVisible().catch(() => false);
   const encryptedPreviewOpened = await encryptedPreview.isVisible().catch(() => false);
