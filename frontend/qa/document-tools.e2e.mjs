@@ -130,7 +130,7 @@ try {
     const status = await page.locator(".status").innerText().catch(() => "status unavailable");
     throw new Error("Password dialog closed but import progress was not exposed. Status: " + status);
   });
-  const encryptedPreview = page.getByRole("dialog", { name: "View-only PDF preview" });
+  const encryptedPreview = page.getByRole("dialog", { name: /Password-protected PDF · Preview edits/ });
   const editableImportCompleted = await page.getByText(/image\/PDF page\(s\) layout में जोड़ दिए गए/i).isVisible().catch(() => false);
   const encryptedPreviewOpened = await encryptedPreview.isVisible().catch(() => false);
   if (!editableImportCompleted && !encryptedPreviewOpened) {
@@ -155,9 +155,23 @@ try {
   await page.getByRole("dialog", { name: "Unlock password-protected PDF" }).waitFor({ timeout: 15000 });
   await page.locator('input[type="password"]').fill("   ");
   await page.getByRole("button", { name: "Unlock PDF" }).click();
-  const restrictedPreview = page.getByRole("dialog", { name: "View-only PDF preview" });
+  const restrictedPreview = page.getByRole("dialog", { name: /Password-protected PDF · Preview edits/ });
   await restrictedPreview.waitFor({ timeout: 30000 });
   assert.equal(await restrictedPreview.locator("img").count(), 1, "restricted PDF should render a view-only page preview");
+  const restrictedPage = restrictedPreview.locator("img").first();
+  const beforeCrop = await restrictedPage.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }));
+  assert.equal(await restrictedPreview.getByLabel("Password PDF preview brightness").count(), 1, "restricted preview should expose brightness only");
+  await restrictedPreview.getByLabel("Password PDF preview brightness").fill("125");
+  assert.match(await restrictedPage.getAttribute("style"), /brightness\(125%\)/, "brightness should affect preview rendering");
+  await restrictedPreview.getByLabel("Crop left percentage").fill("10");
+  await restrictedPreview.getByLabel("Crop top percentage").fill("10");
+  await restrictedPreview.getByLabel("Crop width percentage").fill("60");
+  await restrictedPreview.getByLabel("Crop height percentage").fill("60");
+  await restrictedPreview.getByRole("button", { name: "Apply crop to preview" }).click();
+  await page.getByText(/Preview page crop हो गया/i).waitFor({ timeout: 10000 });
+  const afterCrop = await restrictedPage.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }));
+  assert.ok(afterCrop.width < beforeCrop.width && afterCrop.height < beforeCrop.height, "crop should update only the selected preview page");
+  assert.equal(await restrictedPreview.getByRole("button", { name: /Export|Download|Print/i }).count(), 0, "restricted preview must not expose export or print controls");
   await restrictedPreview.getByRole("button", { name: "Close preview" }).click();
 
   // Verify configured compression reports actual output size.

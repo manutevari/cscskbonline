@@ -78,6 +78,9 @@ export default function PrintEditorPage() {
   const [passwordPrompt, setPasswordPrompt] = useState<{fileName:string; incorrect:boolean} | null>(null);
   const [pdfPassword, setPdfPassword] = useState("");
   const [restrictedPdfPreview, setRestrictedPdfPreview] = useState<{fileName:string; pages:string[]; reason:string} | null>(null);
+  const [restrictedPreviewPage, setRestrictedPreviewPage] = useState(0);
+  const [restrictedPreviewBrightness, setRestrictedPreviewBrightness] = useState(100);
+  const [restrictedCrop, setRestrictedCrop] = useState({ left: "0", top: "0", width: "100", height: "100" });
   const passwordResolverRef = useRef<((value: string | null) => void) | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -276,6 +279,45 @@ export default function PrintEditorPage() {
         setStatus("PDF खोलने में समस्या: " + (e.message || "अज्ञात त्रुटि"));
       }
     } finally { setBusy(false); }
+  };
+
+  const applyRestrictedPreviewCrop = async () => {
+    if (!restrictedPdfPreview) return;
+    const left = Math.max(0, Math.min(99, Number(restrictedCrop.left) || 0));
+    const top = Math.max(0, Math.min(99, Number(restrictedCrop.top) || 0));
+    const width = Math.max(1, Math.min(100 - left, Number(restrictedCrop.width) || 100));
+    const height = Math.max(1, Math.min(100 - top, Number(restrictedCrop.height) || 100));
+    if (width >= 99.5 && height >= 99.5 && left === 0 && top === 0) {
+      setStatus("Crop लागू करने के लिए page का छोटा हिस्सा चुनें।");
+      return;
+    }
+    try {
+      const image = new Image();
+      image.src = restrictedPdfPreview.pages[restrictedPreviewPage];
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error("PDF preview page crop के लिए load नहीं हुई।"));
+      });
+      const sx = Math.round(image.naturalWidth * left / 100);
+      const sy = Math.round(image.naturalHeight * top / 100);
+      const sw = Math.max(1, Math.round(image.naturalWidth * width / 100));
+      const sh = Math.max(1, Math.round(image.naturalHeight * height / 100));
+      const canvas = document.createElement("canvas");
+      canvas.width = sw;
+      canvas.height = sh;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Crop canvas उपलब्ध नहीं है।");
+      context.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
+      const croppedPage = canvas.toDataURL("image/png");
+      setRestrictedPdfPreview(current => current ? {
+        ...current,
+        pages: current.pages.map((page, index) => index === restrictedPreviewPage ? croppedPage : page)
+      } : current);
+      setRestrictedCrop({ left: "0", top: "0", width: "100", height: "100" });
+      setStatus("Preview page crop हो गया। Original PDF सुरक्षित है; restricted document में export/print उपलब्ध नहीं है।");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Preview crop लागू नहीं हो सका।");
+    }
   };
 
   const submitPdfPassword = (event: React.FormEvent<HTMLFormElement>) => {
@@ -785,12 +827,26 @@ export default function PrintEditorPage() {
     {restrictedPdfPreview && <div role="presentation" style={{position:"fixed",inset:0,zIndex:9999,background:"#0b1730dd",display:"grid",placeItems:"center",padding:12}}>
       <section role="dialog" aria-modal="true" aria-labelledby="restricted-pdf-title" style={{width:"min(100%,900px)",height:"min(94dvh,1000px)",background:"#f4f6fb",borderRadius:12,display:"flex",flexDirection:"column",overflow:"hidden"}}>
         <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:12,background:"#fff",borderBottom:"1px solid #dce3ef"}}>
-          <div><h2 id="restricted-pdf-title" style={{margin:0,fontSize:17,color:"#172033"}}>View-only PDF preview</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#53645a"}}>{restrictedPdfPreview.fileName}</p></div>
+          <div><h2 id="restricted-pdf-title" style={{margin:0,fontSize:17,color:"#172033"}}>Password-protected PDF · Preview edits</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#53645a"}}>{restrictedPdfPreview.fileName}</p></div>
           <button type="button" className="btn secondary" onClick={()=>setRestrictedPdfPreview(null)}>Close preview</button>
         </header>
-        <p style={{margin:0,padding:"8px 12px",fontSize:12,color:"#6b4d12",background:"#fff7df"}}>{restrictedPdfPreview.reason} This preview stays in your browser.</p>
+        <p style={{margin:0,padding:"8px 12px",fontSize:12,color:"#6b4d12",background:"#fff7df"}}>{restrictedPdfPreview.reason} Crop and brightness below affect this local preview only. The original PDF is unchanged; export and print remain disabled.</p>
+        <div style={{display:"flex",flexWrap:"wrap",gap:6,padding:"8px 12px",background:"#fff",borderBottom:"1px solid #dce3ef"}}>
+          {restrictedPdfPreview.pages.map((_,index)=><button key={index} type="button" className={"btn "+(restrictedPreviewPage===index?"":"secondary")} onClick={()=>setRestrictedPreviewPage(index)}>Page {index+1}</button>)}
+        </div>
+        <div style={{display:"flex",flexWrap:"wrap",alignItems:"end",gap:10,padding:12,background:"#fff",borderBottom:"1px solid #dce3ef"}}>
+          <label className="field" style={{minWidth:170,flex:"1 1 220px"}}>Brightness: {restrictedPreviewBrightness}%
+            <input aria-label="Password PDF preview brightness" type="range" min="50" max="150" value={restrictedPreviewBrightness} onChange={e=>setRestrictedPreviewBrightness(Number(e.target.value))} />
+          </label>
+          <label className="field">Left (%)<input aria-label="Crop left percentage" type="number" min="0" max="99" value={restrictedCrop.left} onChange={e=>setRestrictedCrop(old=>({...old,left:e.target.value}))}/></label>
+          <label className="field">Top (%)<input aria-label="Crop top percentage" type="number" min="0" max="99" value={restrictedCrop.top} onChange={e=>setRestrictedCrop(old=>({...old,top:e.target.value}))}/></label>
+          <label className="field">Width (%)<input aria-label="Crop width percentage" type="number" min="1" max="100" value={restrictedCrop.width} onChange={e=>setRestrictedCrop(old=>({...old,width:e.target.value}))}/></label>
+          <label className="field">Height (%)<input aria-label="Crop height percentage" type="number" min="1" max="100" value={restrictedCrop.height} onChange={e=>setRestrictedCrop(old=>({...old,height:e.target.value}))}/></label>
+          <button type="button" className="btn" onClick={()=>void applyRestrictedPreviewCrop()}>Apply crop to preview</button>
+          <button type="button" className="btn secondary" onClick={()=>setRestrictedCrop({left:"0",top:"0",width:"100",height:"100"})}>Reset crop selection</button>
+        </div>
         <div style={{overflow:"auto",padding:12,display:"grid",gap:12,alignContent:"start"}}>
-          {restrictedPdfPreview.pages.map((src,index)=><img key={index} src={src} alt={"PDF page "+(index+1)} style={{display:"block",width:"min(100%,680px)",height:"auto",margin:"0 auto",background:"#fff",boxShadow:"0 2px 12px #17203322"}} />)}
+          <img src={restrictedPdfPreview.pages[restrictedPreviewPage]} alt={"PDF page "+(restrictedPreviewPage+1)} style={{display:"block",width:"min(100%,680px)",height:"auto",margin:"0 auto",background:"#fff",boxShadow:"0 2px 12px #17203322",filter:"brightness("+restrictedPreviewBrightness+"%)"}} />
         </div>
       </section>
     </div>}
