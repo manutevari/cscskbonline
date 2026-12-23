@@ -3,7 +3,6 @@ import { Annotation } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
 import { RECRUITMENT_ENGINES, type RecruitmentEngine } from "@/lib/recruitment-engines";
 import { chunkNotice, type NoticeChunk } from "@/lib/recruitment-rag";
-import { extractRecruitmentDatesWithOpenRouter } from "@/lib/recruitment-openrouter";
 
 export type NoticeEvidence = {
   engineKey: string; examName: string; title: string; url: string; domain: string;
@@ -168,12 +167,11 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
     }
     if(!body || !NOTICE_TERMS.test(item.title+" "+item.url+" "+body.slice(0,10000))) continue;
     const title=item.title.slice(0,240);
-    const llmDates = await extractRecruitmentDatesWithOpenRouter(body, title).catch(() => null);
     const domain=new URL(item.url).hostname.toLowerCase();
     const chunks=chunkNotice(body,{noticeId:item.url,engineKey:engine.key,title,sourceUrl:item.url,sourceDomain:domain,retrievedAt:now});
     notices.push({
       engineKey:engine.key,examName:engine.label,title,url:item.url,domain,
-      text:body.slice(0,12000),chunks,retrievedAt:now,dates:llmDates ? { formStartDate:llmDates.formStartDate, lastDate:llmDates.lastDate, correctionDate:llmDates.correctionDate, examDate:llmDates.examDate, admitCardDate:llmDates.admitCardDate, resultDate:llmDates.resultDate } : extractFields(body), dateEvidence: llmDates?.evidence,
+      text:body.slice(0,12000),chunks,retrievedAt:now,dates:extractFields(body), dateEvidence: undefined,
       status:"discovery_lead",sourceScore:typeof (item as any).score === "number" ? (item as any).score : null,signals:classifySignals(title+" "+body),
     });
   }
