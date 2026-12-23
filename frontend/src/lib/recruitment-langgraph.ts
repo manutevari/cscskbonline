@@ -124,6 +124,32 @@ async function tavilyDiscover(engine: RecruitmentEngine): Promise<{url:string;ti
   })).filter((item: any) => item.text && NOTICE_TERMS.test(item.title + " " + item.url + " " + item.text.slice(0,10000)));
 }
 
+async function tavilySecondaryDiscover(engine: RecruitmentEngine): Promise<{url:string;title:string;text:string;score:number|null}[]> {
+  const apiKey = process.env.TAVILY_API_KEY || process.env.tavily_key;
+  if (!apiKey) return [];
+  const query = engine.discoveryQuery.replace(/official|site:[^ ]+/gi, "").trim()
+    + " expected tentative application start last date exam date schedule recruitment";
+  const response = await fetch("https://api.tavily.com/search", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ api_key: apiKey, query, search_depth: "advanced", max_results: 5, include_raw_content: true }),
+    cache: "no-store", signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error("Tavily secondary search returned HTTP " + response.status);
+  const data = await response.json();
+  return (data.results || []).filter((item: any) => {
+    if (typeof item.url !== "string") return false;
+    try {
+      const parsed = new URL(item.url);
+      const official = engine.officialDomains.some(domain => parsed.hostname.toLowerCase() === domain || parsed.hostname.toLowerCase().endsWith("." + domain));
+      return parsed.protocol === "https:" && !official;
+    } catch { return false; }
+  }).slice(0, 3).map((item: any) => ({
+    url: item.url, title: String(item.title || "Unconfirmed date lead").slice(0,240),
+    text: String(item.raw_content || item.content || "").slice(0,30000),
+    score: typeof item.score === "number" ? item.score : null,
+  })).filter((item: any) => item.text && NOTICE_TERMS.test(item.title + " " + item.text.slice(0,10000)));
+}
+
 async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> {
   const discovered: {url:string;title:string;text:string}[] = [];
   const failures: string[] = [];
@@ -174,6 +200,21 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
       status:"discovery_lead",sourceScore:typeof (item as any).score === "number" ? (item as any).score : null,signals:classifySignals(title+" "+body),
     });
   }
+  // Secondary search discoveries are date leads only: excluded from official verification.
+  try {
+    const secondary = await tavilySecondaryDiscover(engine);
+    for (const item of secondary) {
+      const title = item.title;
+      const domain = new URL(item.url).hostname.toLowerCase();
+      const now = new Date().toISOString();
+      const chunks = chunkNotice(item.text,{noticeId:item.url,engineKey:engine.key,title,sourceUrl:item.url,sourceDomain:domain,retrievedAt:now});
+      notices.push({
+        engineKey:engine.key,examName:engine.label,title,url:item.url,domain,
+        text:item.text.slice(0,12000),chunks,retrievedAt:now,dates:extractFields(item.text),
+        status:"discovery_lead",sourceScore:item.score,signals:classifySignals(title+" "+item.text),
+      });
+    }
+  } catch (error) { failures.push("Secondary search: "+(error instanceof Error?error.message:"search failed")); }
   return {engineKey:engine.key,notices,error:failures.length?failures.slice(0,2).join("; "):undefined};
 }
 
