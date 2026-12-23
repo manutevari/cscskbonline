@@ -7,7 +7,8 @@ import { extractRecruitmentDatesWithOpenRouter } from "@/lib/recruitment-openrou
 
 export type NoticeEvidence = {
   engineKey: string; examName: string; title: string; url: string; domain: string;
-  text: string; chunks: NoticeChunk[]; retrievedAt: string; dates: Record<string, string | null>;\n  dateEvidence?: Array<{ field: string; rawDateText: string; excerpt: string }>;
+  text: string; chunks: NoticeChunk[]; retrievedAt: string; dates: Record<string, string | null>;
+  dateEvidence?: Array<{ field: string; rawDateText: string; excerpt: string }>;
   status: "discovery_lead" | "pending_review"; sourceScore: number | null; signals?: string[];
 };
 type EngineResult = { engineKey: string; notices: NoticeEvidence[]; error?: string };
