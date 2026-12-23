@@ -15,6 +15,8 @@ dependencies = [
   "langchain-core>=0.3,<2",
   "langchain-openai>=0.3,<2",
   "langgraph>=0.2,<2",
+  "evidently==0.7.23",
+  "weave==0.54.1",
 ]
 
 [tool.ruff]
