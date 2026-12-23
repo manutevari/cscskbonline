@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import time
 from datetime import datetime, timezone
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,12 +13,36 @@ from .service import ingest, retrieve, clients
 from .agent import agent
 from .agent_models import AgentRequest, AgentResponse
 from langchain_core.messages import HumanMessage
+from .monitoring import initialize_monitoring, record_monitoring_event
 
 app = FastAPI(title="CSCSKB Knowledge Base API", version="0.1.0")
 settings = get_settings()
+initialize_monitoring()
 app.add_middleware(CORSMiddleware, allow_origins=list(settings.allowed_origins),
                    allow_credentials=False, allow_methods=["GET", "POST"],
                    allow_headers=["Authorization", "Content-Type"])
+
+@app.middleware("http")
+async def operational_monitoring(request, call_next):
+    # Route-template labels only; no request headers, body, user identifiers, or response body.
+    started = time.perf_counter()
+    response = None
+    try:
+        response = await call_next(request)
+        return response
+    finally:
+        route = getattr(request.scope.get("route"), "path", "")
+        event_by_route = {
+            "/v1/query": "api_query",
+            "/v1/agent": "api_agent",
+            "/v1/documents": "api_ingest",
+            "/v1/documents/{document_id}/review": "api_review",
+        }
+        event = event_by_route.get(route)
+        if event:
+            status_code = getattr(response, "status_code", 500)
+            outcome = "success" if status_code < 400 else ("rejected" if status_code < 500 else "error")
+            record_monitoring_event(event, outcome, (time.perf_counter() - started) * 1000.0)
 
 
 def require_token(authorization: str | None = Header(default=None)) -> None:
