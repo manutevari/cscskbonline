@@ -169,9 +169,15 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
     const title=item.title.slice(0,240);
     const domain=new URL(item.url).hostname.toLowerCase();
     const chunks=chunkNotice(body,{noticeId:item.url,engineKey:engine.key,title,sourceUrl:item.url,sourceDomain:domain,retrievedAt:now});
+    // Run contextual LLM extraction on only the first notice per engine. Other notices
+    // retain deterministic extraction so the cron stays within its 60-second budget.
+    const deterministicDates = extractFields(body);
+    const dates = notices.length === 0
+      ? await extractRecruitmentDatesWithHuggingFace(body, deterministicDates)
+      : deterministicDates;
     notices.push({
       engineKey:engine.key,examName:engine.label,title,url:item.url,domain,
-      text:body.slice(0,12000),chunks,retrievedAt:now,dates:await extractRecruitmentDatesWithHuggingFace(body, extractFields(body)),
+      text:body.slice(0,12000),chunks,retrievedAt:now,dates,
       status:"discovery_lead",sourceScore:typeof (item as any).score === "number" ? (item as any).score : null,signals:classifySignals(title+" "+body),
     });
   }
