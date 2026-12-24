@@ -88,7 +88,7 @@ async function readUnconfirmedClaims() {
   const base = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !key) return [];
-  const url = new URL(base.replace(/\\/$/, "") + "/rest/v1/recruitment_date_claims");
+  const url = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_date_claims");
   url.searchParams.set("select", "organization,engine_key,cycle_key,date_field,candidate_date,source_url,source_domain,source_title,claim_status,official_date,official_source_url,first_seen_at,last_seen_at");
   url.searchParams.set("order", "last_seen_at.desc");
   const response = await fetch(url, {
