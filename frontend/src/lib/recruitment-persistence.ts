@@ -87,30 +87,6 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       diagnostics.dateFieldsExtracted += Object.values(extracted).filter(value => Boolean(value)).length;
       diagnostics.dateFieldsRejected += Object.values(extracted).filter(value => Boolean(value)).length - Object.values(extractedCandidateDates).filter(value => Boolean(value)).length;
       diagnostics.dateFieldsPersisted += Object.keys(candidateDates).length;
-      const dateFieldMap: Record<string, string> = {
-        start: "formStartDate", last: "lastDate", correction: "correctionDate",
-        examDate: "examDate", admit: "admitCardDate", result: "resultDate",
-      };
-      const claimRows = Object.entries(extractedCandidateDates).flatMap(([field, date]) => {
-        if (typeof date !== "string" || !date) return [];
-        const original = extracted[dateFieldMap[field]];
-        const excerpt = typeof original === "string" ? original : "";
-        const fingerprint = sha(`${notice.engineKey}|${notice.url}|${field}|${date}`);
-        return [{
-          document_id: null, organization: notice.examName, engine_key: notice.engineKey,
-          cycle_key: existing?.cycle_key || null, date_field: field, candidate_date: date,
-          source_url: notice.url, source_domain: sourceDomain, source_title: notice.title,
-          source_type: "official_primary", claim_status: "candidate", evidence_excerpt: excerpt.slice(0, 1000),
-          evidence_hash: sha(`${notice.url}|${field}|${date}|${excerpt}`), fingerprint,
-          first_seen_at: notice.retrievedAt, last_seen_at: notice.retrievedAt,
-          updated_at: new Date().toISOString(),
-        }];
-      });
-      // The dedicated date-claim history table is migrated with this feature.
-      if (claimRows.length) {
-        await rest("recruitment_date_claim_history?on_conflict=fingerprint", "POST", claimRows,
-          "resolution=merge-duplicates,return=minimal");
-      }
       const categoryByEngine: Record<string,string> = {
         "ssc-cgl":"SSC","ssc-chsl":"SSC","ssc-mts":"SSC","ssc-gd":"SSC","ssc-cpo":"SSC","ssc-steno":"SSC",
         "rrb-ntpc":"Railway","rrb-group-d":"Railway","rrb-alp-tech":"Railway",
@@ -142,6 +118,43 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const documentId = Array.isArray(documentRows) ? documentRows[0]?.id : documentRows?.id;
       if (!documentId) throw new Error("Document upsert returned no document ID.");
       diagnostics.documentsUpserted++;
+      const dateFieldMap: Record<string, string> = {
+        start: "formStartDate", last: "lastDate", correction: "correctionDate",
+        examDate: "examDate", admit: "admitCardDate", result: "resultDate",
+      };
+      for (const [field, date] of Object.entries(extractedCandidateDates)) {
+        if (typeof date !== "string" || !date) continue;
+        const cycleKey = existing?.cycle_key || derivedCycleKey;
+        const cycleFilter = cycleKey ? "cycle_key=eq." + encodeURIComponent(cycleKey) : "cycle_key=is.null";
+        const priorRows = await rest(
+          "recruitment_date_claim_history?organization=eq." + encodeURIComponent(notice.examName)
+            + "&engine_key=eq." + encodeURIComponent(notice.engineKey)
+            + "&" + cycleFilter + "&date_field=eq." + encodeURIComponent(field)
+            + "&claim_status=in.(candidate,verified)&select=id,candidate_date,claim_status&limit=50",
+          "GET"
+        );
+        const prior = Array.isArray(priorRows) ? priorRows : [];
+        const superseded = prior.filter((row:any) => row.candidate_date !== date);
+        for (const old of superseded) {
+          await rest("recruitment_date_claim_history?id=eq." + encodeURIComponent(old.id), "PATCH",
+            { claim_status: "superseded", updated_at: new Date().toISOString() }, "return=minimal");
+        }
+        const original = extracted[dateFieldMap[field]];
+        const excerpt = typeof original === "string" ? original : "";
+        const fingerprint = sha(`${notice.engineKey}|${cycleKey || "no-cycle"}|${field}|${date}|${notice.url}`);
+        const claim = {
+          document_id: documentId, organization: notice.examName, engine_key: notice.engineKey,
+          cycle_key: cycleKey || null, date_field: field, candidate_date: date,
+          source_url: notice.url, source_domain: sourceDomain, source_title: notice.title,
+          source_type: "official_primary", claim_status: "candidate", evidence_excerpt: excerpt.slice(0,1000),
+          evidence_hash: sha(`${notice.url}|${field}|${date}|${excerpt}`), fingerprint,
+          supersedes_id: superseded.length ? superseded[superseded.length-1].id : null,
+          first_seen_at: notice.retrievedAt, last_seen_at: notice.retrievedAt,
+          updated_at: new Date().toISOString(),
+        };
+        await rest("recruitment_date_claim_history?on_conflict=fingerprint", "POST", claim,
+          "resolution=merge-duplicates,return=minimal");
+      }
       const parts = notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1400),contentHash:sha(fullText.slice(0,1400)),metadata:{}}];
       if (parts.length) {
         diagnostics.chunksAttempted += parts.length;
