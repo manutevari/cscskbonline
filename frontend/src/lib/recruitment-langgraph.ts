@@ -98,7 +98,8 @@ async function ocrScannedPdf(bytes: Uint8Array, sourceUrl: string): Promise<stri
   if (extracted.trim().length < 80) throw new Error("OCR service returned insufficient text.");
   return extracted.slice(0, 60000);
 }
-\nasync function fetchOfficial(url: string): Promise<{text:string; links:string[]}> {
+
+async function fetchOfficial(url: string): Promise<{text:string; links:string[]}> {
   const response = await fetch(url, {
     headers: { "User-Agent": "CSCSKB-Official-Notice-Monitor/1.0 (+https://www.cscskb.online)", Accept: "text/html,application/pdf,application/xml,text/xml,*/*" },
     cache: "no-store", redirect: "follow", signal: AbortSignal.timeout(8000),
