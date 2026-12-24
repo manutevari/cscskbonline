@@ -25,22 +25,22 @@ const State = Annotation.Root({
   completedAt: Annotation<string | undefined>,
 });
 
-const DATE = "(?:\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}|\\d{1,2}\\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+\\d{4})";
+const DATE = "(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}|\\d{1,2}\\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+\\d{4})";
 function labeledDate(text: string, labels: string[]): string | null {
   for (const label of labels) {
-    const match = text.match(new RegExp(label + "[^\\n]{0,240}?(" + DATE + ")", "i"));
+    const match = text.match(new RegExp(label + "[^\\n]{0,360}?(" + DATE + ")", "i"));
     if (match?.[1]) return match[1].trim();
   }
   return null;
 }
 function extractFields(text: string) {
   return {
-    formStartDate: labeledDate(text, ["application start date","online application starts","registration starts","आवेदन प्रारम्भ","आवेदन प्रारंभ"]),
-    lastDate: labeledDate(text, ["last date for submission","last date to apply","closing date","अंतिम तिथि"]),
-    correctionDate: labeledDate(text, ["correction window","correction date","edit window","संशोधन की तिथि"]),
-    examDate: labeledDate(text, ["date of examination","examination date","exam date","परीक्षा की तिथि"]),
-    admitCardDate: labeledDate(text, ["admit card date","admit card will be available","hall ticket"]),
-    resultDate: labeledDate(text, ["result date","result declaration","परिणाम तिथि"]),
+    formStartDate: labeledDate(text, ["commencement of online registration of application","application start date","online application starts","apply online starts","registration starts","application dates","आवेदन प्रारम्भ","आवेदन प्रारंभ","आवेदन शुरू"]),
+    lastDate: labeledDate(text, ["closure of registration of application","last date for submission","last date to apply","closing date","last date of application","application deadline","अंतिम तिथि","आवेदन की अंतिम तिथि"]),
+    correctionDate: labeledDate(text, ["closure for editing application details","correction window","correction date","edit window","application correction","संशोधन की तिथि","सुधार की अंतिम तिथि"]),
+    examDate: labeledDate(text, ["date of online examination","date of examination","examination date","exam date","tentative date of exam","exam schedule","परीक्षा की तिथि","परीक्षा तिथि"]),
+    admitCardDate: labeledDate(text, ["admit card date","admit card will be available","hall ticket","call letter download","प्रवेश पत्र"]),
+    resultDate: labeledDate(text, ["result date","result declaration","result will be declared","परिणाम तिथि","परिणाम घोषित"]),
   };
 }
 const NOTICE_TERMS = /(recruit|advert|notification|notice|exam|answer.?key|objection|result|admit.?card|application|super.?tet|assistant.?teacher|भर्ती|विज्ञप्ति|परीक्षा|उत्तर.?कुंजी|आपत्ति|परिणाम)/i;
