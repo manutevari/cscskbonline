@@ -134,11 +134,10 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
           "GET"
         );
         const prior = Array.isArray(priorRows) ? priorRows : [];
-        const superseded = prior.filter((row:any) => row.candidate_date !== date);
-        for (const old of superseded) {
-          await rest("recruitment_date_claim_history?id=eq." + encodeURIComponent(old.id), "PATCH",
-            { claim_status: "superseded", updated_at: new Date().toISOString() }, "return=minimal");
-        }
+        // Discovery is not owner approval: preserve all prior candidate/verified claims.
+        // The new claim may reference the previous version but must remain candidate.
+        const priorDifferent = prior.filter((row:any) => row.candidate_date !== date);
+        const superseded = priorDifferent;
         const original = extracted[dateFieldMap[field]];
         const excerpt = typeof original === "string" ? original : "";
         const fingerprint = sha(`${notice.engineKey}|${cycleKey || "no-cycle"}|${field}|${date}|${notice.url}`);
