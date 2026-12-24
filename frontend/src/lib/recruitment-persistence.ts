@@ -43,6 +43,7 @@ function cleanDate(value: string | null | undefined): string | null {
   const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   const numeric = text.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
   const named = text.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
+  const monthFirst = text.match(/^([A-Za-z]+)\\s+(\\d{1,2}),?\\s+(\\d{4})$/);
   if (iso) { year=+iso[1]; month=+iso[2]; day=+iso[3]; }
   else if (numeric) {
     day=+numeric[1]; month=+numeric[2]; year=+numeric[3];
@@ -51,6 +52,9 @@ function cleanDate(value: string | null | undefined): string | null {
     day=+named[1]; year=+named[3];
     const names=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
     month=names.indexOf(named[2].slice(0,3).toLowerCase())+1;
+  } else if (monthFirst) {
+    const names=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+    month=names.indexOf(monthFirst[1].slice(0,3).toLowerCase())+1; day=+monthFirst[2]; year=+monthFirst[3];
   } else return null;
   const date=new Date(Date.UTC(year,month-1,day));
   if (date.getUTCFullYear()!==year || date.getUTCMonth()!==month-1 || date.getUTCDate()!==day) return null;
