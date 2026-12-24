@@ -122,20 +122,22 @@ export default function Home() {
     e.preventDefault();
     if (!query.trim()) return;
     const userMsg = query.trim();
-    setMessages(prev => [...prev, { type: "user", text: userMsg }]);
+    setMessages(prev => [
+      ...prev,
+      { type: "user", text: userMsg },
+      { type: "bot", text: getServiceAnswer(userMsg) },
+    ]);
     setQuery("");
-    setTimeout(() => {
-      setMessages(prev => [...prev, { type: "bot", text: getServiceAnswer(userMsg) }]);
-    }, 600);
   };
 
   const handleQuick = (q: string) => {
     setQuery(q);
     const userMsg = q;
-    setMessages(prev => [...prev, { type: "user", text: userMsg }]);
-    setTimeout(() => {
-      setMessages(prev => [...prev, { type: "bot", text: getServiceAnswer(userMsg) }]);
-    }, 600);
+    setMessages(prev => [
+      ...prev,
+      { type: "user", text: userMsg },
+      { type: "bot", text: getServiceAnswer(userMsg) },
+    ]);
   };
 
   return (
@@ -271,7 +273,7 @@ export default function Home() {
                 ))}
               </ul>
             </div>
-            <img src="/storefront.png" alt="CSC Shikohabad Center" className="storefront-img" />
+            <img src="/storefront.png" alt="CSC Shikohabad Center" className="storefront-img" fetchPriority="high" decoding="async" />
           </aside>
         </section>
 
