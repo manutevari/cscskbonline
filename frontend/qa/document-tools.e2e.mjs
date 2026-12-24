@@ -131,6 +131,17 @@ try {
     throw new Error("Password dialog closed but import progress was not exposed. Status: " + status);
   });
   const encryptedPreview = page.getByRole("dialog", { name: "View-only PDF preview" });
+  // Password submission updates React state before PDF.js finishes resolving the
+  // encrypted document. Wait for the import's terminal UI state instead of
+  // checking the dialog immediately after the transient "submitted" status.
+  await page.waitForFunction(() => {
+    const status = document.querySelector(".status")?.textContent || "";
+    const preview = document.querySelector('[role="dialog"][aria-labelledby="restricted-pdf-title"]');
+    return /image\/PDF page\(s\) layout में जोड़ दिए गए/i.test(status) || Boolean(preview);
+  }, { timeout: 30000 }).catch(async error => {
+    const status = await page.locator(".status").innerText().catch(() => "status unavailable");
+    throw new Error("Encrypted PDF did not reach an import or preview state. Status: " + status + "; " + String(error));
+  });
   const editableImportCompleted = await page.getByText(/image\/PDF page\(s\) layout में जोड़ दिए गए/i).isVisible().catch(() => false);
   const encryptedPreviewOpened = await encryptedPreview.isVisible().catch(() => false);
   if (!editableImportCompleted && !encryptedPreviewOpened) {
