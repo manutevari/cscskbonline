@@ -448,7 +448,6 @@ export default function Home() {
                 </a>
               ))}
             </div>
-          </div>
 
           <div className="stats-panel">
             {STATS.map((s) => (
