@@ -86,7 +86,6 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const candidateDates = { ...(existing?.candidate_dates || {}), ...extractedCandidateDates };
       diagnostics.dateFieldsExtracted += Object.values(extracted).filter(value => Boolean(value)).length;
       diagnostics.dateFieldsRejected += Object.values(extracted).filter(value => Boolean(value)).length - Object.values(extractedCandidateDates).filter(value => Boolean(value)).length;
-      diagnostics.dateFieldsPersisted += Object.keys(candidateDates).length;
       const categoryByEngine: Record<string,string> = {
         "ssc-cgl":"SSC","ssc-chsl":"SSC","ssc-mts":"SSC","ssc-gd":"SSC","ssc-cpo":"SSC","ssc-steno":"SSC",
         "rrb-ntpc":"Railway","rrb-group-d":"Railway","rrb-alp-tech":"Railway",
@@ -118,6 +117,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const documentId = Array.isArray(documentRows) ? documentRows[0]?.id : documentRows?.id;
       if (!documentId) throw new Error("Document upsert returned no document ID.");
       diagnostics.documentsUpserted++;
+      diagnostics.dateFieldsPersisted += Object.keys(candidateDates).length;
       const parts = notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1400),contentHash:sha(fullText.slice(0,1400)),metadata:{}}];
       if (parts.length) {
         diagnostics.chunksAttempted += parts.length;
