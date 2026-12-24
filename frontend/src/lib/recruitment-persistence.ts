@@ -122,13 +122,21 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         }));
         await rest("recruitment_chunks?on_conflict=document_id,chunk_index","POST",rows,"resolution=merge-duplicates,return=minimal");
       }
-      await rest("recruitment_evidence","POST",{
-        document_id: documentId, source_url: notice.url, source_domain: sourceDomain,
-        source_title: notice.title, source_type: "official_primary",
-        evidence_status: "pending_review", excerpt: fullText.slice(0,1800),
-        retrieved_at: notice.retrievedAt, content_hash: contentHash,
-        metadata: { engineKey: notice.engineKey, sourceScore: notice.sourceScore, candidateDates, signals: notice.signals || [] }
-      },"return=minimal");
+      const evidenceRows = await rest(
+        "recruitment_evidence?on_conflict=document_id,content_hash",
+        "POST",
+        {
+          document_id: documentId, source_url: notice.url, source_domain: sourceDomain,
+          source_title: notice.title, source_type: "official_primary",
+          evidence_status: "pending_review", excerpt: fullText.slice(0,1800),
+          retrieved_at: notice.retrievedAt, content_hash: contentHash,
+          metadata: { engineKey: notice.engineKey, sourceScore: notice.sourceScore, candidateDates, signals: notice.signals || [] }
+        },
+        "resolution=merge-duplicates,return=representation"
+      );
+      if (!Array.isArray(evidenceRows) || evidenceRows.length === 0 || !evidenceRows[0]?.id) {
+        throw new Error("Evidence upsert returned no row ID; persistence read-back could not be confirmed.");
+      }
       const eventType = existing ? (existing.content_hash === contentHash ? null : "content_changed") : "new_discovery";
       if (eventType) {
         const eventFingerprint = sha(`${eventType}|${documentId}|${contentHash}`);
