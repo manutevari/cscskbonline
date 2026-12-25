@@ -79,8 +79,18 @@ export default function Home() {
   const [messages, setMessages] = useState<{ type: "user" | "bot"; text: string }[]>([]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [schemeUpdates, setSchemeUpdates] = useState<Array<{ title: string; url?: string; date?: string }>>([]);
+  const [googleReviews, setGoogleReviews] = useState<{ configured: boolean; placeName?: string; rating?: number | null; reviewCount?: number | null; reviews: Array<{ name: string; photoUri?: string | null; uri?: string | null; rating?: number | null; text: string; relativeTime?: string; publishTime?: string | null }> }>({ configured: false, reviews: [] });
   const audioRef = useRef<HTMLAudioElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/google-reviews", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("Google reviews unavailable")))
+      .then((data) => { if (!cancelled && Array.isArray(data.reviews)) setGoogleReviews(data); })
+      .catch(() => { if (!cancelled) setGoogleReviews({ configured: false, reviews: [] }); });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -417,36 +427,38 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ORIGINAL GOOGLE REVIEWS + STATS */}
+        {/* LIVE GOOGLE REVIEWS */}
         <section className="reviews-stats" aria-labelledby="google-reviews-heading">
           <div>
-            <h2 id="google-reviews-heading" className="reviews-heading">
-              <span aria-hidden="true">💬</span> Google Reviews
-            </h2>
-            </div>
-            <p style={{ color: "var(--muted)", margin: "0 0 1rem", lineHeight: 1.6 }}>
-              Read customer feedback directly on Google Maps. Review text, reviewer names, ratings, average rating, and review count are not reproduced here unless fetched from an authorized live Google source.
-            </p>
-            <div className="reviews-grid">
-              <a
-                href="https://g.page/r/CeLm6K0yGQAjEBE/review"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="review-card"
-                style={{ display: "block", textDecoration: "none", color: "inherit" }}
-                aria-label="Open Google Maps to read or write a review for this local CSC center"
-              >
-                <div className="reviewer-avatar" aria-hidden="true">G</div>
-                <p className="review-text">Read or write a review directly on Google Maps</p>
-                <div className="review-author-row">
-                  <div>
-                    <div className="reviewer-name">Google Maps</div>
-                    <div className="reviewer-location">Open reviews ↗</div>
-                  </div>
-                </div>
-              </a>
-            </div>
-
+            <h2 id="google-reviews-heading" className="reviews-heading"><span aria-hidden="true">💬</span> Google Reviews</h2>
+            {googleReviews.configured && googleReviews.rating != null && (
+              <p className="reviews-summary" aria-label="Google rating summary">
+                <strong>{googleReviews.rating.toFixed(1)} ★</strong>
+                {googleReviews.reviewCount != null ? ` · ${googleReviews.reviewCount} Google reviews` : ""}
+                {googleReviews.placeName ? ` · ${googleReviews.placeName}` : ""}
+              </p>
+            )}
+            {googleReviews.reviews.length > 0 ? (
+              <div className="reviews-grid">
+                {googleReviews.reviews.map((review, index) => (
+                  <article className="review-card" key={review.publishTime || `${review.name}-${index}`}>
+                    <div className="reviewer-avatar" aria-hidden="true">{review.name.slice(0, 1).toUpperCase()}</div>
+                    <div className="reviewer-name">{review.name}</div>
+                    {review.rating != null && <div className="review-rating" aria-label={`${review.rating} out of 5 stars`}>{review.rating} ★</div>}
+                    {review.text && <p className="review-text">{review.text}</p>}
+                    {review.relativeTime && <div className="reviewer-location">{review.relativeTime}</div>}
+                    {review.uri && <a href={review.uri} target="_blank" rel="noopener noreferrer">View reviewer on Google</a>}
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p style={{ color: "var(--muted)", margin: "0 0 1rem", lineHeight: 1.6 }}>
+                {googleReviews.configured ? "No reviews were returned by Google at this time." : "Live Google reviews are not configured yet. Please read or write a review on Google Maps."}
+              </p>
+            )}
+            <p className="google-attribution" style={{ fontSize: "0.85rem", color: "var(--muted)", marginTop: "0.75rem" }}>Reviews provided by Google Maps.</p>
+            <a href="https://g.page/r/CeLm6K0yGQAjEBE/review" target="_blank" rel="noopener noreferrer" className="btn btn-secondary" aria-label="Read or write a review on Google Maps">Read or write a Google review ↗</a>
+          </div>
           <div className="stats-panel">
             {STATS.map((s) => (
               <div key={s.label} className="stat-item">
