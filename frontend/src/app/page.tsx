@@ -79,8 +79,18 @@ export default function Home() {
   const [messages, setMessages] = useState<{ type: "user" | "bot"; text: string }[]>([]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [schemeUpdates, setSchemeUpdates] = useState<Array<{ title: string; url?: string; date?: string }>>([]);
+  const [googleReviews, setGoogleReviews] = useState<{ configured: boolean; placeName?: string; rating?: number | null; reviewCount?: number | null; reviews: Array<{ name: string; photoUri?: string | null; uri?: string | null; rating?: number | null; text: string; relativeTime?: string; publishTime?: string | null }> }>({ configured: false, reviews: [] });
   const audioRef = useRef<HTMLAudioElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/google-reviews", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("Google reviews unavailable")))
+      .then((data) => { if (!cancelled && Array.isArray(data.reviews)) setGoogleReviews(data); })
+      .catch(() => { if (!cancelled) setGoogleReviews({ configured: false, reviews: [] }); });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -122,24 +132,27 @@ export default function Home() {
     e.preventDefault();
     if (!query.trim()) return;
     const userMsg = query.trim();
-    setMessages(prev => [...prev, { type: "user", text: userMsg }]);
+    setMessages(prev => [
+      ...prev,
+      { type: "user", text: userMsg },
+      { type: "bot", text: getServiceAnswer(userMsg) },
+    ]);
     setQuery("");
-    setTimeout(() => {
-      setMessages(prev => [...prev, { type: "bot", text: getServiceAnswer(userMsg) }]);
-    }, 600);
   };
 
   const handleQuick = (q: string) => {
     setQuery(q);
     const userMsg = q;
-    setMessages(prev => [...prev, { type: "user", text: userMsg }]);
-    setTimeout(() => {
-      setMessages(prev => [...prev, { type: "bot", text: getServiceAnswer(userMsg) }]);
-    }, 600);
+    setMessages(prev => [
+      ...prev,
+      { type: "user", text: userMsg },
+      { type: "bot", text: getServiceAnswer(userMsg) },
+    ]);
   };
 
   return (
     <div>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       {/* Hidden Audio */}
       <audio ref={audioRef} loop preload="none">
         <source src="/audio/TIWARIJIKCSCENTER.mp3" type="audio/mpeg" />
@@ -147,7 +160,7 @@ export default function Home() {
       </audio>
 
       {/* NAVBAR */}
-      <nav className="navbar">
+      <nav className="navbar" aria-label="Primary navigation">
         <div className="navbar-logo">
           <div>
             <div className="logo-csc">CSC</div>
@@ -176,7 +189,7 @@ export default function Home() {
             <div className="music-label">🎵 Background Music</div>
             <div className="music-status">{isPlaying ? "Playing..." : "Paused"}</div>
           </div>
-          <button className="music-btn" onClick={toggleMusic} title="Toggle music">
+          <button type="button" className="music-btn" onClick={toggleMusic} aria-label={isPlaying ? "Pause background music" : "Play background music"} title="Toggle music">
             {isPlaying ? "⏸" : "▶️"}
           </button>
         </div>
@@ -203,6 +216,7 @@ export default function Home() {
         </a>
       </div>
 
+      <main id="main-content" tabIndex={-1}>
       <div className="container">
 
         {/* HERO */}
@@ -213,7 +227,7 @@ export default function Home() {
               <h1 className="hero-csc">CSC</h1>
               <h2 className="hero-center-name">Ankit Tiwari CSC Center</h2>
               <p className="hero-tagline">
-                Information and assistance for Digital India services, government schemes, and online solutions.
+                Local CSC service assistance and information about Digital India services, government schemes, and online solutions. Official government services are provided through their respective portals.
               </p>
               <div className="hero-badges">
                 <div className="hero-badge">
@@ -269,7 +283,7 @@ export default function Home() {
                 ))}
               </ul>
             </div>
-            <img src="/storefront.png" alt="CSC Shikohabad Center" className="storefront-img" />
+            <img src="/storefront.png" alt="CSC Shikohabad Center" className="storefront-img" fetchPriority="high" decoding="async" />
           </aside>
         </section>
 
@@ -277,7 +291,7 @@ export default function Home() {
         <section id="services">
           <div className="section-header">
             <h2>Our Key Services</h2>
-            <p>Comprehensive government services available at your local CSC center</p>
+            <p>Local CSC assistance for services offered through official government portals</p>
           </div>
           <div className="services-grid">
             {SERVICES.map((s) => (
@@ -328,7 +342,7 @@ export default function Home() {
             <ul className="quick-list">
               {QUICK_QUERIES.map((q) => (
                 <li key={q}>
-                  <button className="quick-item" onClick={() => handleQuick(q)}>
+                  <button type="button" className="quick-item" onClick={() => handleQuick(q)}>
                     <span>{q}</span>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
@@ -348,7 +362,7 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="chat-messages">
+            <div className="chat-messages" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Chat conversation">
               {messages.length === 0 && (
                 <div className="msg-bubble msg-user">
                   PAN card ke liye kya documents lagenge?
@@ -375,10 +389,11 @@ export default function Home() {
                 type="text"
                 className="chat-input"
                 placeholder="Type your question in Hindi or English..."
+                aria-label="Ask the CSC assistant a question"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              <button type="submit" className="chat-send-btn">
+              <button type="submit" className="chat-send-btn" aria-label="Send question">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
@@ -412,38 +427,38 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ORIGINAL GOOGLE REVIEWS + STATS */}
-        <section className="reviews-stats">
+        {/* LIVE GOOGLE REVIEWS */}
+        <section className="reviews-stats" aria-labelledby="google-reviews-heading">
           <div>
-            <div className="reviews-heading">
-              <span>💬</span> Google Reviews
-            </div>
-            <p style={{ color: "var(--muted)", margin: "0 0 1rem", lineHeight: 1.6 }}>
-              Read customer feedback directly on Google Maps. Review text, reviewer names, ratings, average rating, and review count are not reproduced here unless fetched from an authorized live Google source.
-            </p>
-            <div className="reviews-grid">
-              {GOOGLE_REVIEW_LINKS.map((url) => (
-                <a
-                  key={url}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="review-card"
-                  style={{ display: "block", textDecoration: "none", color: "inherit" }}
-                >
-                  <div className="reviewer-avatar">G</div>
-                  <p className="review-text">Open customer review on Google Maps</p>
-                  <div className="review-author-row">
-                    <div>
-                      <div className="reviewer-name">Google Maps</div>
-                      <div className="reviewer-location">View original feedback ↗</div>
-                    </div>
-                  </div>
-                </a>
-              ))}
-            </div>
+            <h2 id="google-reviews-heading" className="reviews-heading"><span aria-hidden="true">💬</span> Google Reviews</h2>
+            {googleReviews.configured && googleReviews.rating != null && (
+              <p className="reviews-summary" aria-label="Google rating summary">
+                <strong>{googleReviews.rating.toFixed(1)} ★</strong>
+                {googleReviews.reviewCount != null ? ` · ${googleReviews.reviewCount} Google reviews` : ""}
+                {googleReviews.placeName ? ` · ${googleReviews.placeName}` : ""}
+              </p>
+            )}
+            {googleReviews.reviews.length > 0 ? (
+              <div className="reviews-grid">
+                {googleReviews.reviews.map((review, index) => (
+                  <article className="review-card" key={review.publishTime || `${review.name}-${index}`}>
+                    <div className="reviewer-avatar" aria-hidden="true">{review.name.slice(0, 1).toUpperCase()}</div>
+                    <div className="reviewer-name">{review.name}</div>
+                    {review.rating != null && <div className="review-rating" aria-label={`${review.rating} out of 5 stars`}>{review.rating} ★</div>}
+                    {review.text && <p className="review-text">{review.text}</p>}
+                    {review.relativeTime && <div className="reviewer-location">{review.relativeTime}</div>}
+                    {review.uri && <a href={review.uri} target="_blank" rel="noopener noreferrer">View reviewer on Google</a>}
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p style={{ color: "var(--muted)", margin: "0 0 1rem", lineHeight: 1.6 }}>
+                {googleReviews.configured ? "No reviews were returned by Google at this time." : "Live Google reviews are not configured yet. Please read or write a review on Google Maps."}
+              </p>
+            )}
+            <p className="google-attribution" style={{ fontSize: "0.85rem", color: "var(--muted)", marginTop: "0.75rem" }}>Reviews provided by Google Maps.</p>
+            <a href="https://g.page/r/CeLm6K0yGQAjEBE/review" target="_blank" rel="noopener noreferrer" className="btn btn-secondary" aria-label="Read or write a review on Google Maps">Read or write a Google review ↗</a>
           </div>
-
           <div className="stats-panel">
             {STATS.map((s) => (
               <div key={s.label} className="stat-item">
@@ -464,11 +479,12 @@ export default function Home() {
         </div>
         <div className="about-us-card">
           <h3>Ankit Tiwari CSC Center</h3>
-          <p>We help citizens access Common Service Centre (CSC) services, government forms, certificates, digital payments, welfare scheme information, and online assistance.</p>
+          <p>We provide local assistance with Common Service Centre (CSC) services, government forms, certificates, digital payments, welfare scheme information, and online applications. Ankit Tiwari CSC Center is a local assistance center, not a government department; final eligibility, approvals, and service availability are determined by the relevant official portal or authority.</p>
           <p><strong>Visit us:</strong> Purana Bijli Office, Agra Road, near Roadways Bus Stand, Shikohabad, Uttar Pradesh 283135</p>
           <p><strong>Phone:</strong> +91-8937887070 · <strong>Email:</strong> support@cscskb.online</p>
         </div>
       </section>
+      </main>
 
       {/* FOOTER */}
       <footer id="footer">
