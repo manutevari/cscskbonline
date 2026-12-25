@@ -217,7 +217,7 @@ export default function Home() {
               <h1 className="hero-csc">CSC</h1>
               <h2 className="hero-center-name">Ankit Tiwari CSC Center</h2>
               <p className="hero-tagline">
-                Information and assistance for Digital India services, government schemes, and online solutions.
+                Local CSC service assistance and information about Digital India services, government schemes, and online solutions. Official government services are provided through their respective portals.
               </p>
               <div className="hero-badges">
                 <div className="hero-badge">
@@ -281,7 +281,7 @@ export default function Home() {
         <section id="services">
           <div className="section-header">
             <h2>Our Key Services</h2>
-            <p>Comprehensive government services available at your local CSC center</p>
+            <p>Local CSC assistance for services offered through official government portals</p>
           </div>
           <div className="services-grid">
             {SERVICES.map((s) => (
@@ -428,25 +428,23 @@ export default function Home() {
               Read customer feedback directly on Google Maps. Review text, reviewer names, ratings, average rating, and review count are not reproduced here unless fetched from an authorized live Google source.
             </p>
             <div className="reviews-grid">
-              {GOOGLE_REVIEW_LINKS.map((url) => (
-                <a
-                  key={url}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="review-card"
-                  style={{ display: "block", textDecoration: "none", color: "inherit" }}
-                >
-                  <div className="reviewer-avatar">G</div>
-                  <p className="review-text">Open customer review on Google Maps</p>
-                  <div className="review-author-row">
-                    <div>
-                      <div className="reviewer-name">Google Maps</div>
-                      <div className="reviewer-location">View original feedback ↗</div>
-                    </div>
+              <a
+                href="https://g.page/r/CeLm6K0yGQAjEBE/review"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="review-card"
+                style={{ display: "block", textDecoration: "none", color: "inherit" }}
+                aria-label="Open Google Maps to read or write a review for this local CSC center"
+              >
+                <div className="reviewer-avatar" aria-hidden="true">G</div>
+                <p className="review-text">Read or write a review directly on Google Maps</p>
+                <div className="review-author-row">
+                  <div>
+                    <div className="reviewer-name">Google Maps</div>
+                    <div className="reviewer-location">Open reviews ↗</div>
                   </div>
-                </a>
-              ))}
+                </div>
+              </a>
             </div>
 
           <div className="stats-panel">
@@ -469,7 +467,7 @@ export default function Home() {
         </div>
         <div className="about-us-card">
           <h3>Ankit Tiwari CSC Center</h3>
-          <p>We help citizens access Common Service Centre (CSC) services, government forms, certificates, digital payments, welfare scheme information, and online assistance.</p>
+          <p>We provide local assistance with Common Service Centre (CSC) services, government forms, certificates, digital payments, welfare scheme information, and online applications. Ankit Tiwari CSC Center is a local assistance center, not a government department; final eligibility, approvals, and service availability are determined by the relevant official portal or authority.</p>
           <p><strong>Visit us:</strong> Purana Bijli Office, Agra Road, near Roadways Bus Stand, Shikohabad, Uttar Pradesh 283135</p>
           <p><strong>Phone:</strong> +91-8937887070 · <strong>Email:</strong> support@cscskb.online</p>
         </div>
