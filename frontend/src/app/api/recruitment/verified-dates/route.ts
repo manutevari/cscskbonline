@@ -84,12 +84,81 @@ async function readDatabaseRecords() {
   });
 }
 
+async function readUnconfirmedClaims() {
+  const base = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!base || !key) return [];
+  const url = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_date_claims");
+  url.searchParams.set("select", "organization,engine_key,cycle_key,date_field,candidate_date,source_url,source_domain,source_title,claim_status,official_date,official_source_url,first_seen_at,last_seen_at");
+  url.searchParams.set("order", "last_seen_at.desc");
+  const response = await fetch(url, {
+    headers: { apikey:key, Authorization:`Bearer ${key}`, Range:"0-999", "Range-Unit":"items" },
+    cache:"no-store", signal:AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw new Error("Unconfirmed recruitment date claims could not be loaded.");
+  const rows = await response.json();
+  return Array.isArray(rows) ? rows.filter((row:any) =>
+    typeof row.organization === "string" && typeof row.source_url === "string" &&
+    !isOfficialUrl(row.source_url) && validDate(row.candidate_date) &&
+    DATE_FIELDS.includes(row.date_field)
+  ) : [];
+}
 export async function GET() {
   try {
     const databaseRecords = await readDatabaseRecords();
     if (databaseRecords !== null) {
+      const claims = await readUnconfirmedClaims();
+      const officialByExam = new Map<string, any>();
+      for (const record of databaseRecords) officialByExam.set(record.exam, record);
+      const publicClaims = claims.map((claim:any) => {
+        const official = officialByExam.get(claim.organization);
+        const officialDate = official?.fields?.[claim.date_field];
+        const verifiedOfficial = official?.dateStatuses?.[claim.date_field] === "verified" && validDate(officialDate);
+        const status = verifiedOfficial
+          ? (officialDate === claim.candidate_date ? "confirmed" : "superseded")
+          : "unconfirmed";
+        return {
+          exam:claim.organization, field:claim.date_field, candidateDate:claim.candidate_date,
+          status, sourceUrl:claim.source_url, sourceTitle:claim.source_title, sourceDomain:claim.source_domain,
+          firstSeenAt:claim.first_seen_at, lastSeenAt:claim.last_seen_at,
+          officialDate:verifiedOfficial ? officialDate : null,
+          officialSourceUrl:verifiedOfficial ? official.sourceUrl : null,
+          cycleKey:claim.cycle_key
+        };
+      });
+      const grouped = new Map<string, any>();
+      for (const claim of publicClaims) {
+        const record = grouped.get(claim.exam) || { exam:claim.exam, fields:{}, dateStatuses:{}, verificationStatus:"unverified", sourceUrl:claim.sourceUrl, dateHistory:{} };
+        const history = record.dateHistory[claim.field] || [];
+        history.push(claim);
+        record.dateHistory[claim.field] = history;
+        if (claim.status === "unconfirmed" && !record.fields[claim.field]) {
+          record.fields[claim.field] = claim.candidateDate;
+          record.dateStatuses[claim.field] = "unverified";
+        }
+        grouped.set(claim.exam,record);
+      }
+      const merged = databaseRecords.map((record:any) => {
+        const claimsRecord = grouped.get(record.exam);
+        if (!claimsRecord) return record;
+        const dateHistory = claimsRecord.dateHistory || {};
+        for (const field of DATE_FIELDS) {
+          const officialDate = record.fields?.[field];
+          if (record.dateStatuses?.[field] === "verified" && validDate(officialDate)) {
+            claimsRecord.fields[field] = officialDate;
+            claimsRecord.dateStatuses[field] = "verified";
+            for (const claim of dateHistory[field] || []) {
+              claim.status = claim.candidateDate === officialDate ? "confirmed" : "superseded";
+              claim.officialDate = officialDate;
+              claim.officialSourceUrl = record.sourceUrl;
+            }
+          }
+        }
+        return { ...record, ...claimsRecord, fields:{...claimsRecord.fields,...record.fields}, dateStatuses:{...claimsRecord.dateStatuses,...record.dateStatuses} };
+      });
+      const appended = [...grouped.values()].filter((r:any)=>!officialByExam.has(r.exam));
       return NextResponse.json(
-        { updatedAt: new Date().toISOString(), records: databaseRecords, status: "postgres_verified_feed" },
+        { updatedAt: new Date().toISOString(), records: [...merged,...appended], claims:publicClaims, status: "postgres_verified_feed_with_unconfirmed" },
         { headers: { "Cache-Control": "no-store, max-age=0" } }
       );
     }
