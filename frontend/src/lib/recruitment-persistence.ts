@@ -65,7 +65,9 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
   requireConfig();
   let saved = 0;
   const failures: string[] = [];
+  const diagnostics = { documentsAttempted: 0, documentsUpserted: 0, dateFieldsExtracted: 0, dateFieldsPersisted: 0, dateFieldsRejected: 0, chunksAttempted: 0, evidenceRowsConfirmed: 0, eventsWritten: 0 };
   for (const notice of notices) {
+    diagnostics.documentsAttempted++;
     try {
       const sourceDomain = new URL(notice.url).hostname.toLowerCase();
       const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");
@@ -82,6 +84,8 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       ].map(([key, value]) => [key, cleanDate(value as string | null | undefined)]).filter(([, value]) => value !== null));
       // A scan with no date extraction must not erase dates already captured from a notice.
       const candidateDates = { ...(existing?.candidate_dates || {}), ...extractedCandidateDates };
+      diagnostics.dateFieldsExtracted += Object.values(extracted).filter(value => Boolean(value)).length;
+      diagnostics.dateFieldsRejected += Object.values(extracted).filter(value => Boolean(value)).length - Object.values(extractedCandidateDates).filter(value => Boolean(value)).length;
       const categoryByEngine: Record<string,string> = {
         "ssc-cgl":"SSC","ssc-chsl":"SSC","ssc-mts":"SSC","ssc-gd":"SSC","ssc-cpo":"SSC","ssc-steno":"SSC",
         "rrb-ntpc":"Railway","rrb-group-d":"Railway","rrb-alp-tech":"Railway",
@@ -112,8 +116,47 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       );
       const documentId = Array.isArray(documentRows) ? documentRows[0]?.id : documentRows?.id;
       if (!documentId) throw new Error("Document upsert returned no document ID.");
+      diagnostics.documentsUpserted++;
+      diagnostics.dateFieldsPersisted += Object.keys(candidateDates).length;
+      const dateFieldMap: Record<string, string> = {
+        start: "formStartDate", last: "lastDate", correction: "correctionDate",
+        examDate: "examDate", admit: "admitCardDate", result: "resultDate",
+      };
+      for (const [field, date] of Object.entries(extractedCandidateDates)) {
+        if (typeof date !== "string" || !date) continue;
+        const cycleKey = existing?.cycle_key || derivedCycleKey;
+        const cycleFilter = cycleKey ? "cycle_key=eq." + encodeURIComponent(cycleKey) : "cycle_key=is.null";
+        const priorRows = await rest(
+          "recruitment_date_claim_history?organization=eq." + encodeURIComponent(notice.examName)
+            + "&engine_key=eq." + encodeURIComponent(notice.engineKey)
+            + "&" + cycleFilter + "&date_field=eq." + encodeURIComponent(field)
+            + "&claim_status=in.(candidate,verified)&select=id,candidate_date,claim_status&limit=50",
+          "GET"
+        );
+        const prior = Array.isArray(priorRows) ? priorRows : [];
+        // Discovery is not owner approval: preserve all prior candidate/verified claims.
+        // The new claim may reference the previous version but must remain candidate.
+        const priorDifferent = prior.filter((row:any) => row.candidate_date !== date);
+        const superseded = priorDifferent;
+        const original = extracted[dateFieldMap[field]];
+        const excerpt = typeof original === "string" ? original : "";
+        const fingerprint = sha(`${notice.engineKey}|${cycleKey || "no-cycle"}|${field}|${date}|${notice.url}`);
+        const claim = {
+          document_id: documentId, organization: notice.examName, engine_key: notice.engineKey,
+          cycle_key: cycleKey || null, date_field: field, candidate_date: date,
+          source_url: notice.url, source_domain: sourceDomain, source_title: notice.title,
+          source_type: "official_primary", claim_status: "candidate", evidence_excerpt: excerpt.slice(0,1000),
+          evidence_hash: sha(`${notice.url}|${field}|${date}|${excerpt}`), fingerprint,
+          supersedes_id: superseded.length ? superseded[superseded.length-1].id : null,
+          first_seen_at: notice.retrievedAt, last_seen_at: notice.retrievedAt,
+          updated_at: new Date().toISOString(),
+        };
+        await rest("recruitment_date_claim_history?on_conflict=fingerprint", "POST", claim,
+          "resolution=merge-duplicates,return=minimal");
+      }
       const parts = notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1400),contentHash:sha(fullText.slice(0,1400)),metadata:{}}];
       if (parts.length) {
+        diagnostics.chunksAttempted += parts.length;
         const vectors = OPENAI_KEY ? await embeddings(parts.map(p=>p.text)) : parts.map(() => null);
         const rows = parts.map((part,i)=>({
           document_id: documentId, chunk_index: part.chunkIndex, chunk_text: part.text,
@@ -137,6 +180,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       if (!Array.isArray(evidenceRows) || evidenceRows.length === 0 || !evidenceRows[0]?.id) {
         throw new Error("Evidence upsert returned no row ID; persistence read-back could not be confirmed.");
       }
+      diagnostics.evidenceRowsConfirmed++;
       const eventType = existing ? (existing.content_hash === contentHash ? null : "content_changed") : "new_discovery";
       if (eventType) {
         const eventFingerprint = sha(`${eventType}|${documentId}|${contentHash}`);
@@ -148,6 +192,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         },"resolution=ignore-duplicates,return=representation");
         const eventId = Array.isArray(events) ? events[0]?.id : events?.id;
         if (eventId) {
+          diagnostics.eventsWritten++;
           await rest("recruitment_notification_queue?on_conflict=event_id,recipient_key,channel","POST",{
             event_id:eventId, recipient_key:"owner_admin", channel:"in_app",
             payload:{title:eventType === "new_discovery" ? "New recruitment notice discovered" : "Recruitment notice updated",body:notice.title,url:notice.url,evidenceStatus:"pending_review"}
@@ -159,7 +204,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       failures.push(`${notice.engineKey}: ${error instanceof Error ? error.message : "save failed"}`);
     }
   }
-  return { saved, skipped: false, failures, embeddingsSkipped: !OPENAI_KEY };
+  return { saved, skipped: false, failures, embeddingsSkipped: !OPENAI_KEY, diagnostics };
 }
 
 export async function answerRecruitmentQuestion(query: string, state: string, category: string) {

@@ -68,6 +68,37 @@ function extractLinks(html: string, baseUrl: string): string[] {
   for (const match of html.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)) { try { const url=new URL(match[1].trim(),baseUrl); if(url.protocol==="https:" && NOTICE_TERMS.test(url.href)) links.push(url.href); } catch { /* Ignore malformed sitemap locations. */ } }
   return [...new Set(links)];
 }
+async function ocrScannedPdf(bytes: Uint8Array, sourceUrl: string): Promise<string> {
+  const endpoint = process.env.RECRUITMENT_OCR_ENDPOINT;
+  const apiKey = process.env.RECRUITMENT_OCR_API_KEY;
+  if (!endpoint) throw new Error("PDF has no selectable text and RECRUITMENT_OCR_ENDPOINT is not configured.");
+  const parsedEndpoint = new URL(endpoint);
+  if (parsedEndpoint.protocol !== "https:" && parsedEndpoint.hostname !== "localhost") {
+    throw new Error("OCR endpoint must use HTTPS (localhost is allowed for development).");
+  }
+  const response = await fetch(parsedEndpoint.toString(), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}),
+    },
+    body: JSON.stringify({
+      sourceUrl,
+      fileName: new URL(sourceUrl).pathname.split("/").pop() || "notice.pdf",
+      mimeType: "application/pdf",
+      language: process.env.RECRUITMENT_OCR_LANGUAGE || "eng+hin",
+      pdfBase64: Buffer.from(bytes).toString("base64"),
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(18000),
+  });
+  if (!response.ok) throw new Error("OCR service returned HTTP " + response.status);
+  const payload = await response.json();
+  const extracted = typeof payload.text === "string" ? payload.text : typeof payload.extractedText === "string" ? payload.extractedText : "";
+  if (extracted.trim().length < 80) throw new Error("OCR service returned insufficient text.");
+  return extracted.slice(0, 60000);
+}
+
 async function fetchOfficial(url: string): Promise<{text:string; links:string[]}> {
   const response = await fetch(url, {
     headers: { "User-Agent": "CSCSKB-Official-Notice-Monitor/1.0 (+https://www.cscskb.online)", Accept: "text/html,application/pdf,application/xml,text/xml,*/*" },
@@ -88,7 +119,10 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
       pages.push((pageContent.items || []).map((item: any) => typeof item.str === "string" ? item.str : "").join(" "));
     }
     const text = pages.join("\\n").replace(/\\s+/g, " ").trim();
-    if (!text) throw new Error("PDF contains no selectable text; scanned-image OCR is not yet supported.");
+    if (text.length < 80) {
+      const ocrText = await ocrScannedPdf(bytes, finalUrl);
+      return { text: ocrText, links: [] };
+    }
     return { text: text.slice(0, 60000), links: [] };
   }
   const html = (await response.text()).slice(0, 1_500_000);
