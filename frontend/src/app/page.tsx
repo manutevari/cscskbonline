@@ -178,7 +178,7 @@ export default function Home() {
             { icon: "📞", label: "Contact Us", href: "#footer" },
           ].map((link) => (
             <a key={link.label} href={link.href} className="nav-link" target={link.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">
-              <span>{link.icon}</span>
+              <span aria-hidden="true">{link.icon}</span>
               <span>{link.label}</span>
             </a>
           ))}
@@ -277,7 +277,7 @@ export default function Home() {
                   { icon: "⚡", color: "#ffc107", bg: "rgba(255,193,7,0.15)", text: "Quick, Transparent & Reliable" },
                 ].map((f) => (
                   <li key={f.text}>
-                    <span className="feature-icon" style={{ background: f.bg, color: f.color }}>{f.icon}</span>
+                    <span className="feature-icon" aria-hidden="true" style={{ background: f.bg, color: f.color }}>{f.icon}</span>
                     {f.text}
                   </li>
                 ))}
@@ -344,7 +344,7 @@ export default function Home() {
                 <li key={q}>
                   <button type="button" className="quick-item" onClick={() => handleQuick(q)}>
                     <span>{q}</span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
                 </li>
               ))}
