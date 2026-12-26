@@ -71,6 +71,7 @@ export default function Home() {
   const [schemeUpdates, setSchemeUpdates] = useState<Array<{ title: string; url?: string; date?: string }>>([]);
   const [googleReviews, setGoogleReviews] = useState<{ rating?: number; totalRatings?: number; mapsUrl?: string; reviews: Array<{ author: string; authorUrl?: string; photoUrl?: string; rating: number; text: string; published: string; mapsUrl?: string }> } | null>(null);
   const [reviewsError, setReviewsError] = useState("");
+  const reviewsCarouselRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -89,6 +90,33 @@ export default function Home() {
       });
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/google-reviews", { cache: "no-store" })
+      .then((response) => {
+        if (!response.ok) throw new Error("Google Reviews could not be loaded.");
+        return response.json();
+      })
+      .then((data) => {
+        if (!cancelled && Array.isArray(data.reviews)) {
+          setGoogleReviews(data);
+          setReviewsError(data.reviews.length ? "" : "No review entries are currently available.");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setReviewsError("Live Google reviews are temporarily unavailable. Please view them on Google Maps.");
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const scrollReviews = (direction: "previous" | "next") => {
+    const viewport = reviewsCarouselRef.current;
+    if (!viewport) return;
+    const distance = Math.max(viewport.clientWidth * 0.85, 240);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    viewport.scrollBy({ left: direction === "next" ? distance : -distance, behavior: reduceMotion ? "auto" : "smooth" });
+  };
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -422,15 +450,25 @@ export default function Home() {
             <p style={{ color: "var(--muted)", margin: "0 0 1rem", lineHeight: 1.6 }}>
               {googleReviews?.rating ? <>Google rating: <strong>{googleReviews.rating.toFixed(1)} / 5</strong> · {googleReviews.totalRatings ?? 0} ratings. Reviews are shown by relevance as provided by Google.</> : "Customer reviews fetched live from Google Maps."}
             </p>
-            <div className="reviews-grid">
-              {googleReviews?.reviews?.length ? googleReviews.reviews.map((review, index) => (
-                <a key={index} href={review.mapsUrl || googleReviews.mapsUrl || GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className="review-card" style={{ display: "block", textDecoration: "none", color: "inherit" }}>
-                  <div className="reviewer-avatar">{review.photoUrl ? <img src={review.photoUrl} alt="" width="40" height="40" style={{ borderRadius: "50%" }} /> : review.author.slice(0,1)}</div>
-                  <div aria-label={review.rating + " out of 5 stars"} style={{ color: "#f5a623", marginBottom: "0.5rem" }}>{ "★".repeat(Math.max(0, Math.min(5, Math.round(review.rating))))}{ "☆".repeat(5-Math.max(0, Math.min(5, Math.round(review.rating))))}</div>
-                  <p className="review-text">{review.text || "Rating submitted without review text."}</p>
-                  <div className="review-author-row"><div><div className="reviewer-name">{review.authorUrl ? <a href={review.authorUrl} target="_blank" rel="noopener noreferrer">{review.author}</a> : review.author}</div><div className="reviewer-location">{review.published}</div></div></div>
-                </a>
-              )) : <div className="review-card"><div className="reviewer-name">Google Reviews</div><p className="review-text">{reviewsError || "Loading live reviews…"}</p><a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer">View reviews on Google Maps ↗</a></div>}
+            <div className="reviews-carousel-shell">
+              <button type="button" className="reviews-carousel-control" onClick={() => scrollReviews("previous")} aria-label="Previous Google reviews">‹</button>
+              <div className="reviews-carousel" ref={reviewsCarouselRef} role="region" aria-label="Google customer reviews" tabIndex={0}>
+                {googleReviews?.reviews?.length ? googleReviews.reviews.map((review, index) => (
+                  <article key={review.author + "-" + review.published + "-" + index} className="review-card reviews-carousel-card">
+                    <div className="reviewer-avatar">{review.photoUrl ? <img src={review.photoUrl} alt="" width="40" height="40" style={{ borderRadius: "50%" }} /> : review.author.slice(0,1)}</div>
+                    <div className="review-stars" role="img" aria-label={review.rating + " out of 5 stars"}>{ "★".repeat(Math.max(0, Math.min(5, Math.round(review.rating))))}{ "☆".repeat(5-Math.max(0, Math.min(5, Math.round(review.rating))))}</div>
+                    <p className="review-text">{review.text || "Rating submitted without review text."}</p>
+                    <div className="review-author-row">
+                      <div>
+                        <div className="reviewer-name">{review.authorUrl ? <a href={review.authorUrl} target="_blank" rel="noopener noreferrer">{review.author}</a> : review.author}</div>
+                        <div className="reviewer-location">{review.published}</div>
+                      </div>
+                    </div>
+                    <a className="review-google-link" href={review.mapsUrl || googleReviews.mapsUrl || GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer">View on Google ↗</a>
+                  </article>
+                )) : <div className="review-card reviews-carousel-card"><div className="reviewer-name">Google Reviews</div><p className="review-text">{reviewsError || "Loading live reviews…"}</p><a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer">View reviews on Google Maps ↗</a></div>}
+              </div>
+              <button type="button" className="reviews-carousel-control" onClick={() => scrollReviews("next")} aria-label="Next Google reviews">›</button>
             </div>
             <p style={{ color: "var(--muted)", fontSize: "0.75rem", marginTop: "0.8rem" }}>Reviews and ratings are provided by Google Maps. Google review policy applies. <a href={googleReviews?.mapsUrl || GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer">View on Google Maps ↗</a></p>
           </div>
