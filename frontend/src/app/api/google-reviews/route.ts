@@ -20,8 +20,15 @@ export async function GET() {
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
-      console.error("Google Places request failed", { status: response.status, error: payload?.error?.status || "unknown" });
-      return NextResponse.json({ error: "Google Places returned an error." }, { status: response.status === 404 ? 404 : 502 });
+      // Degrade gracefully: the homepage can still render the Maps link and
+      // an explicit availability state while Cloud Console permissions are fixed.
+      console.warn("Google Places request unavailable", { status: response.status, error: payload?.error?.status || "unknown" });
+      return NextResponse.json({
+        status: "temporarily_unavailable",
+        message: "Live Google reviews are temporarily unavailable. Please view them on Google Maps.",
+        mapsUrl: `https://www.google.com/maps/place/?q=place_id=${encodeURIComponent(PLACE_ID)}`,
+        reviews: [],
+      }, { status: 200, headers: { "Cache-Control": "no-store, max-age=0" } });
     }
     const reviews = Array.isArray(payload?.reviews) ? payload.reviews.map((review: any) => ({
       author: review?.authorAttribution?.displayName || "Google Maps user",
