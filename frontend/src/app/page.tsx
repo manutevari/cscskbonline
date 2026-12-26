@@ -204,7 +204,7 @@ export default function Home() {
       </nav>
 
       {/* CSC CENTER CLOSURE NOTICE */}
-      <div role="status" className="updates-bar updates-bar-live" style={{ background: "#fff3cd", color: "#664d03", border: "1px solid #ffecb5" }}>
+      <div role="status" className="updates-bar updates-bar-live updates-bar-notice" style={{ background: "#fff3cd", color: "#664d03", border: "1px solid #ffecb5" }}>
         <div className="updates-label"><span className="updates-dot" style={{ background: "#dc3545" }} />Notice:</div>
         <div className="updates-track">
           <span className="update-item">केवल हमारा CSC केंद्र 27 एवं 28 दिसंबर 2026 को उपलब्धता के अभाव में बंद रहेगा। अन्य CSC केंद्रों के संचालन पर यह सूचना लागू नहीं है।</span>
