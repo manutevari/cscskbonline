@@ -1741,3 +1741,52 @@ footer {
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+
+/* Closure notice ticker: keep label and message in separate, readable lanes. */
+.updates-bar-notice {
+  min-width: 0;
+}
+.updates-bar-notice .updates-track {
+  min-width: 0;
+  overflow: hidden;
+}
+.updates-bar-notice .update-item {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .updates-bar-live.updates-bar-notice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: .4rem;
+    overflow: hidden;
+  }
+  .updates-bar-live.updates-bar-notice .updates-label {
+    grid-column: 1;
+    grid-row: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .updates-bar-live.updates-bar-notice .updates-track {
+    grid-column: 1;
+    grid-row: 2;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    animation: none;
+    white-space: normal;
+  }
+  .updates-bar-live.updates-bar-notice .update-item {
+    display: block;
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    line-height: 1.55;
+    font-size: .78rem;
+  }
+}
