@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core import get_settings
 from .models import ApprovalRequest, DocumentMetadata, IngestResponse, KnowledgeStatus, QueryRequest, QueryResponse
-from .service import ingest, retrieve, clients, pinecone_index
+from .service import ingest, retrieve, clients, pinecone_index, retry_vector_sync, retry_request
 from .agent import agent
 from .agent_models import AgentRequest, AgentResponse
 from langchain_core.messages import HumanMessage
@@ -46,6 +46,18 @@ async def upload_document(file: UploadFile = File(...), metadata_json: str = Hea
                               chunk_count=count, message="Document ingested and awaiting human approval.")
     except (ValueError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/v1/admin/vector-sync/retry", dependencies=[Depends(require_token)])
+def retry_pending_vector_sync(limit: int = 50):
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    try:
+        return retry_vector_sync(limit=limit)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Vector synchronization retry is temporarily unavailable") from exc
 
 
 @app.post("/v1/query", response_model=QueryResponse, dependencies=[Depends(require_token)])
@@ -97,5 +109,18 @@ def review_document(document_id: str, request: ApprovalRequest):
         chunks = db.table("knowledge_chunks").select("chunk_index").eq("document_id", document_id).execute().data or []
         namespace = settings.pinecone_namespace
         for chunk in chunks:
-            index.update(id=f"{document_id}:{chunk['chunk_index']}", set_metadata={"status": status}, namespace=namespace)
+            vector_id = f"{document_id}:{chunk['chunk_index']}"
+            try:
+                retry_request(lambda: index.update(id=vector_id, set_metadata={"status": status}, namespace=namespace))
+                db.table("knowledge_vector_sync").update({
+                    "sync_status": "synced", "last_error": None,
+                    "metadata_updated_at": datetime.now(timezone.utc).isoformat(),
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                }).eq("document_id", document_id).eq("chunk_index", chunk["chunk_index"]).execute()
+            except Exception as exc:
+                db.table("knowledge_vector_sync").update({
+                    "sync_status": "failed", "last_error": str(exc)[:1000],
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                }).eq("document_id", document_id).eq("chunk_index", chunk["chunk_index"]).execute()
+                raise HTTPException(status_code=502, detail="Vector status synchronization failed; review status saved, vector metadata sync requires retry") from exc
     return {"document_id": document_id, "status": status}
