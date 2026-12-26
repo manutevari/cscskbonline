@@ -209,7 +209,7 @@ export default function Home() {
         <section className="hero-section">
           <div className="panel">
             <div>
-              <p className="hero-welcome">Welcome to</p>
+              <p className="hero-welcome">आपका स्वागत है</p>
               <h1 className="hero-csc">CSC</h1>
               <h2 className="hero-center-name">Ankit Tiwari CSC Center</h2>
               <p className="hero-tagline">
@@ -218,32 +218,32 @@ export default function Home() {
               <div className="hero-badges">
                 <div className="hero-badge">
                   <span>🛡️</span>
-                  <div><b>Local</b><span>CSC Center</span></div>
+                  <div><b>स्थानीय</b><span>CSC सेवा केंद्र</span></div>
                 </div>
                 <div className="hero-badge">
                   <span>📋</span>
-                  <div><b>CSC</b><span>Service Guidance</span></div>
+                  <div><b>CSC</b><span>सेवा मार्गदर्शन</span></div>
                 </div>
                 <div className="hero-badge">
                   <span>⚡</span>
-                  <div><b>Online</b><span>Service Information</span></div>
+                  <div><b>ऑनलाइन</b><span>सेवा जानकारी</span></div>
                 </div>
                 <div className="hero-badge">
                   <span>🔒</span>
-                  <div><b>Privacy</b><span>Information</span></div>
+                  <div><b>गोपनीयता</b><span>सुरक्षित जानकारी</span></div>
                 </div>
               </div>
             </div>
             <div className="cta-group">
-              <a href="#services" className="btn btn-primary">🗂️ Explore Services</a>
-              <a href="https://maps.app.goo.gl/WNidZh1cEukiXna88" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">📍 Get Directions</a>
-              <a href="#ai-assistant" className="btn btn-secondary">🤖 Ask AI Assistant</a>
+              <a href="#services" className="btn btn-primary">🗂️ सेवाएँ देखें</a>
+              <a href="https://maps.app.goo.gl/WNidZh1cEukiXna88" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">📍 रास्ता देखें</a>
+              <a href="#ai-assistant" className="btn btn-secondary">🤖 AI सहायक से पूछें</a>
             </div>
           </div>
 
           <aside className="panel local-center-card">
             <div>
-              <span className="center-badge">✦ Your Local CSC Center</span>
+              <span className="center-badge">✦ आपका स्थानीय CSC केंद्र</span>
               <div className="center-header">
                 <img src="/photo.jpg" alt="Ankit Tiwari" className="center-photo" />
                 <div>
@@ -251,16 +251,16 @@ export default function Home() {
                     Ankit Tiwari CSC Center
                     
                   </div>
-                  <p className="center-sub">Digital India • Power To Empower</p>
+                  <p className="center-sub">डिजिटल इंडिया • सशक्तिकरण की ओर</p>
                 </div>
               </div>
               <ul className="center-features">
                 {[
-                  { icon: "📋", color: "#ff8a00", bg: "rgba(255,138,0,0.15)", text: "Government Forms & Certificates" },
-                  { icon: "🎓", color: "#0b72e7", bg: "rgba(11,114,231,0.15)", text: "Scheme & Document Guidance" },
-                  { icon: "💳", color: "#78d64b", bg: "rgba(120,214,75,0.15)", text: "Online Payment & Applications" },
-                  { icon: "🗣️", color: "#a78bfa", bg: "rgba(167,139,250,0.15)", text: "Support in Hindi & English" },
-                  { icon: "⚡", color: "#ffc107", bg: "rgba(255,193,7,0.15)", text: "Quick, Transparent & Reliable" },
+                  { icon: "📋", color: "#ff8a00", bg: "rgba(255,138,0,0.15)", text: "सरकारी फॉर्म और प्रमाण पत्र" },
+                  { icon: "🎓", color: "#0b72e7", bg: "rgba(11,114,231,0.15)", text: "योजना एवं दस्तावेज़ मार्गदर्शन" },
+                  { icon: "💳", color: "#78d64b", bg: "rgba(120,214,75,0.15)", text: "ऑनलाइन भुगतान और आवेदन" },
+                  { icon: "🗣️", color: "#a78bfa", bg: "rgba(167,139,250,0.15)", text: "हिंदी और अंग्रेज़ी में सहायता" },
+                  { icon: "⚡", color: "#ffc107", bg: "rgba(255,193,7,0.15)", text: "त्वरित, पारदर्शी और विश्वसनीय सेवा" },
                 ].map((f) => (
                   <li key={f.text}>
                     <span className="feature-icon" style={{ background: f.bg, color: f.color }}>{f.icon}</span>
