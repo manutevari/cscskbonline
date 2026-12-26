@@ -59,4 +59,15 @@ Configure these server-side environment variables:
 - `PINECONE_INDEX` — existing Pinecone index name, configured for 1536 dimensions and cosine similarity to match `text-embedding-3-small`.
 - `PINECONE_NAMESPACE` — optional namespace; defaults to `cscskb-knowledge`.
 
+Apply `../supabase/migrations/20261227_001_knowledge_vector_sync_ledger.sql` to staging after the base knowledge-base migration. This creates a service-role-only ledger for vector sync outcomes. The migration is not applied automatically.
+
+Authenticated operators can manually retry pending/failed vector sync entries using:
+
+```http
+POST /v1/admin/vector-sync/retry?limit=50
+Authorization: Bearer $KB_API_TOKEN
+```
+
+The `limit` is bounded to 1–100. The response reports processed, succeeded, and failed counts. This endpoint is a manual recovery mechanism; it is not scheduled automatically. Before enabling production, test the migration and ingestion/review/retry/query sequence in staging, and configure a properly protected scheduler if recurring reconciliation is required.
+
 Document chunks are upserted with `pending_review` metadata. The review endpoint updates the vector metadata to `published` or `rejected`; retrieval filters to `published` chunks only. Keep the Pinecone index credentials private and set them only in the API service environment. Existing Supabase pgvector storage remains enabled as a fallback path.
