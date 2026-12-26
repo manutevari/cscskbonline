@@ -189,7 +189,7 @@ export async function runRecruitmentGraph() {
   const runId = randomUUID();
   const dayIndex = Math.floor(Date.now() / 86_400_000);
   const engineCount = RECRUITMENT_ENGINES.length;
-  const dailyCount = Math.min(8, engineCount);
+  const dailyCount = Math.min(2, engineCount);
   const start = (dayIndex * dailyCount) % engineCount;
   const selected = Array.from({ length: dailyCount }, (_, index) => RECRUITMENT_ENGINES[(start + index) % engineCount]);
   const engineResults: EngineResult[] = [];
@@ -211,7 +211,7 @@ export async function runRecruitmentGraph() {
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(3, selected.length) }, () => worker()));
+  await Promise.all(Array.from({ length: Math.min(2, selected.length) }, () => worker()));
   const pendingReview = notices.map(notice => ({ ...notice, status: "pending_review" as const }));
   return { runId, engineResults, notices, pendingReview, errors, completedAt: new Date().toISOString() };
 }
