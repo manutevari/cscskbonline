@@ -24,18 +24,7 @@ const QUICK_QUERIES = [
   "Passport apply process?",
 ];
 
-const GOOGLE_REVIEW_LINKS = [
-  "https://goo.gl/maps/fZLAF6D1YU73jQDi8?g_st=ac",
-  "https://goo.gl/maps/CLd6mv4RWdHCNJ617",
-  "https://goo.gl/maps/awXLDkE8c6J2THnh7?g_st=ac",
-  "https://goo.gl/maps/UDq8h9C64CSBzkXaA?g_st=ac",
-  "https://goo.gl/maps/pAEaUpdM3umPcq8a6?g_st=ac",
-  "https://goo.gl/maps/YfbiCDVz5Fmp9DW26?g_st=ac",
-  "https://goo.gl/maps/r2D3m7TmiPEHRmfaA?g_st=ac",
-  "https://goo.gl/maps/XKqSTNqW6cbMdx1X9?g_st=ac",
-  "https://goo.gl/maps/ZNyS6TroLy9YdsHA7?g_st=ac",
-  "https://goo.gl/maps/JGjK3jVzB1ZPU8DP9?g_st=ac",
-];
+const GOOGLE_REVIEWS_URL = "https://goo.gl/maps/fZLAF6D1YU73jQDi8?g_st=ac";
 
 const STATS = [
   { icon: "📋", value: "CSC", label: "Service Guidance" },
@@ -422,25 +411,22 @@ export default function Home() {
               Read customer feedback directly on Google Maps. Review text, reviewer names, ratings, average rating, and review count are not reproduced here unless fetched from an authorized live Google source.
             </p>
             <div className="reviews-grid">
-              {GOOGLE_REVIEW_LINKS.map((url) => (
-                <a
-                  key={url}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="review-card"
-                  style={{ display: "block", textDecoration: "none", color: "inherit" }}
-                >
-                  <div className="reviewer-avatar">G</div>
-                  <p className="review-text">Open customer review on Google Maps</p>
-                  <div className="review-author-row">
-                    <div>
-                      <div className="reviewer-name">Google Maps</div>
-                      <div className="reviewer-location">View original feedback ↗</div>
-                    </div>
+              <a
+                href={GOOGLE_REVIEWS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="review-card"
+                style={{ display: "block", textDecoration: "none", color: "inherit" }}
+              >
+                <div className="reviewer-avatar">G</div>
+                <p className="review-text">Google Maps पर वास्तविक ग्राहक feedback देखें।</p>
+                <div className="review-author-row">
+                  <div>
+                    <div className="reviewer-name">Google Maps</div>
+                    <div className="reviewer-location">Open original reviews ↗</div>
                   </div>
-                </a>
-              ))}
+                </div>
+              </a>
             </div>
           </div>
 
