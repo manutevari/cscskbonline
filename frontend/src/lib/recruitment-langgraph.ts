@@ -28,17 +28,26 @@ const State = Annotation.Root({
 
 const DATE = "(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}|\\d{1,2}\\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+\\d{4})";
 function labeledDate(text: string, labels: string[]): string | null {
+  // Official PDFs often flatten table cells into a single line. Limit the search
+  // window and stop at the next date-field label so a nearby unrelated date
+  // (e.g. notice publication date) is not assigned to this field.
+  const normalized = text.replace(/\\s+/g, " ").replace(/\\u00a0/g, " ");
+  const boundary = "(?:commencement of online registration|application start|online application|registration starts|last date|closing date|closure of registration|correction window|correction date|edit window|date of online examination|date of examination|exam schedule|admit card date|result date|आवेदन प्रारम्भ|आवेदन प्रारंभ|आवेदन शुरू|अंतिम तिथि|संशोधन की तिथि|परीक्षा की तिथि)";
   for (const label of labels) {
-    const match = text.match(new RegExp(label + "[^\\n]{0,360}?(" + DATE + ")", "i"));
-    if (match?.[1]) return match[1].trim();
+    const pattern = new RegExp(label + "[\\s:–—-]{0,80}([^]{0,180}?)(" + DATE + ")", "i");
+    const match = normalized.match(pattern);
+    if (match?.[2]) {
+      const candidate = match[1] || match[2];
+      if (!new RegExp(boundary, "i").test(candidate)) return match[2].trim();
+    }
   }
   return null;
 }
 function extractFields(text: string) {
   return {
-    formStartDate: labeledDate(text, ["commencement of online registration of application","application start date","online application starts","apply online starts","registration starts","application dates","आवेदन प्रारम्भ","आवेदन प्रारंभ","आवेदन शुरू"]),
+    formStartDate: labeledDate(text, ["commencement of online registration of application","online registration starts","online application start(?:s|ing)?","application start date","application starts from","application will commence","apply online starts","registration starts","application dates","आवेदन प्रारम्भ","आवेदन प्रारंभ","आवेदन शुरू"]),
     lastDate: labeledDate(text, ["closure of registration of application","last date for submission","last date to apply","closing date","last date of application","application deadline","अंतिम तिथि","आवेदन की अंतिम तिथि"]),
-    correctionDate: labeledDate(text, ["closure for editing application details","correction window","correction date","edit window","application correction","संशोधन की तिथि","सुधार की अंतिम तिथि"]),
+    correctionDate: labeledDate(text, ["closure for editing application details","correction window","correction date","edit window","application correction"," संशोधन की तिथि","सुधार की अंतिम तिथि"]),
     examDate: labeledDate(text, ["date of online examination","date of examination","examination date","exam date","tentative date of exam","exam schedule","परीक्षा की तिथि","परीक्षा तिथि"]),
     admitCardDate: labeledDate(text, ["admit card date","admit card will be available","hall ticket","call letter download","प्रवेश पत्र"]),
     resultDate: labeledDate(text, ["result date","result declaration","result will be declared","परिणाम तिथि","परिणाम घोषित"]),
