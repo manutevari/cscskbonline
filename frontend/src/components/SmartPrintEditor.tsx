@@ -745,9 +745,9 @@ export default function PrintEditorPage() {
       <span className="toolbar-spacer" />
       <button className={"icon-btn "+(zoomMode==="fit-page"?"selected":"")} onClick={()=>setZoomMode("fit-page")}>Fit page</button>
       <button className={"icon-btn "+(zoomMode==="fit-width"?"selected":"")} onClick={()=>setZoomMode("fit-width")}>Fit width</button>
-      <button className="icon-btn" onClick={()=>{setZoomMode("custom");setZoomPercent(v=>Math.max(40,v-10));}}>−</button>
+      <button type="button" className="icon-btn" aria-label="Zoom out by 10 percent" title="Zoom out" onClick={()=>{setZoomMode("custom");setZoomPercent(v=>Math.max(40,v-10));}}>−</button>
       <strong className="small">{zoomMode==="fit-page"?"Fit Page":zoomMode==="fit-width"?"Fit Width":zoomPercent+"%"}</strong>
-      <button className="icon-btn" onClick={()=>{setZoomMode("custom");setZoomPercent(v=>Math.min(180,v+10));}}>＋</button>
+      <button type="button" className="icon-btn" aria-label="Zoom in by 10 percent" title="Zoom in" onClick={()=>{setZoomMode("custom");setZoomPercent(v=>Math.min(180,v+10));}}>＋</button>
       <label className="icon-btn dpi-menu" title="Export resolution">DPI
         <select aria-label="Export resolution in DPI" value={exportDpi} onChange={e => setExportDpi(e.target.value)}>
           <option value="0">0 DPI — Auto</option><option value="150">150 DPI</option><option value="300">300 DPI</option><option value="600">600 DPI</option><option value="custom">Custom</option>
