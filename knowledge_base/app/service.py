@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import io
 import re
+import time
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -27,6 +28,24 @@ def clients() -> tuple[Client, OpenAI]:
     db = create_client(s.supabase_url, s.supabase_service_role_key.get_secret_value())
     ai = OpenAI(api_key=s.openai_api_key.get_secret_value(), base_url=s.openai_base_url)
     return db, ai
+
+
+def retry_request(operation, *, max_attempts: int = 4, base_delay_seconds: float = 1.0, max_delay_seconds: float = 8.0):
+    """Run a synchronous network operation with bounded exponential backoff.
+
+    Delays are 1s, 2s, then 4s by default; no more than four total attempts.
+    The final exception is propagated to the caller for normal error handling.
+    """
+    if max_attempts < 1:
+        raise ValueError("max_attempts must be at least 1")
+    for attempt in range(max_attempts):
+        try:
+            return operation()
+        except Exception:
+            if attempt == max_attempts - 1:
+                raise
+            delay = min(base_delay_seconds * (2 ** attempt), max_delay_seconds)
+            time.sleep(delay)
 
 
 def extract_text(filename: str, payload: bytes) -> str:
@@ -111,7 +130,7 @@ def ingest(filename: str, payload: bytes, metadata: DocumentMetadata) -> tuple[s
                 ledger_rows, on_conflict="document_id,chunk_index"
             ).execute()
             for offset in range(0, len(records), 100):
-                index.upsert(vectors=records[offset:offset + 100], namespace=settings.pinecone_namespace)
+                retry_request(lambda: index.upsert(vectors=records[offset:offset + 100], namespace=settings.pinecone_namespace))
             db.table("knowledge_vector_sync").update({
                 "sync_status": "synced", "last_error": None,
                 "synced_at": datetime.now(timezone.utc).isoformat(),
@@ -234,9 +253,9 @@ def retry_vector_sync(limit: int = 50) -> dict:
                 "published_on": doc.get("published_on") or "",
                 "effective_until": doc.get("effective_until") or "",
             }
-            index.upsert(vectors=[{
+            retry_request(lambda: index.upsert(vectors=[{
                 "id": entry["vector_id"], "values": chunk["embedding"], "metadata": vector_meta,
-            }], namespace=entry.get("namespace") or settings.pinecone_namespace)
+            }], namespace=entry.get("namespace") or settings.pinecone_namespace))
             db.table("knowledge_vector_sync").update({
                 "sync_status": "synced", "attempts": int(entry.get("attempts") or 0) + 1,
                 "last_error": None, "synced_at": now, "updated_at": now,
