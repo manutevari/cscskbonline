@@ -6,6 +6,7 @@ const UPDATES = [];
 
 const SERVICES = [
   { icon: "📋", color: "#ff8a00", bg: "rgba(255,138,0,0.15)", title: "Government Forms", desc: "Explore CSC government services, documents, and application assistance", href: "#government-service-details" },
+  { icon: "🏛️", color: "#a78bfa", bg: "rgba(167,139,250,0.15)", title: "प्रमुख डिजिटल एवं सरकारी सेवाएं — शिकोहाबाद", desc: "आधार, प्रमाणपत्र, कल्याणकारी योजनाएं, बीमा और अन्य CSC सेवाओं की सूची व अपॉइंटमेंट जानकारी देखें", href: "#government-service-details" },
   { icon: "🤖", color: "#0b72e7", bg: "rgba(11,114,231,0.15)", title: "AI Knowledge Assistant", desc: "Get instant answers to your CSC queries" },
   { icon: "📜", color: "#78d64b", bg: "rgba(120,214,75,0.15)", title: "Certificates Services", desc: "All certificate types made easy" },
   { icon: "💳", color: "#ff8a00", bg: "rgba(255,138,0,0.12)", title: "Digital Payments", desc: "Safe, secure and instant payments" },
@@ -265,8 +266,8 @@ export default function Home() {
         {/* SERVICES */}
         <section id="services">
           <div className="section-header">
-            <h2>Our Key Services</h2>
-            <p>Comprehensive government services available at your local CSC center</p>
+            <h2>प्रमुख डिजिटल एवं सरकारी सेवाएं — शिकोहाबाद</h2>
+            <p>अंकित तिवारी CSC सेंटर, शिकोहाबाद में उपलब्ध सरकारी एवं डिजिटल सेवाओं और ऑनलाइन अपॉइंटमेंट सहायता की जानकारी।</p>
           </div>
           <div className="services-grid">
             {SERVICES.map((s) => (
@@ -284,15 +285,16 @@ export default function Home() {
         {/* GOVERNMENT SERVICES DETAILS */}
         <section id="government-service-details" style={{ margin: "2.5rem 0" }}>
           <div className="section-header">
-            <h2>Government Services at CSC</h2>
-            <p>Services available through the appointment selection. Availability depends on portal access, authorization, and the relevant department.</p>
+            <h2>प्रमुख डिजिटल एवं सरकारी सेवाएं — शिकोहाबाद</h2>
+            <p style={{ lineHeight: 1.8, textAlign: "left" }}>डिजिटल इंडिया की पहल को आम नागरिकों तक सरल, पारदर्शी और भरोसेमंद तरीके से पहुंचाने के उद्देश्य से <strong>अंकित तिवारी CSC सेंटर, शिकोहाबाद</strong> नागरिकों के लिए सरकारी एवं डिजिटल सेवाओं की ऑनलाइन अपॉइंटमेंट सुविधा और आवेदन मार्गदर्शन उपलब्ध कराता है। केंद्र पुराना बिजली ऑफिस, आगरा रोड, रोडवेज बस स्टैंड के पास, शिकोहाबाद, उत्तर प्रदेश में स्थित है। यहां हिंदी और अंग्रेज़ी दोनों भाषाओं में सहायता उपलब्ध है। नीचे अपॉइंटमेंट चयन के अंतर्गत प्रमुख सेवाओं की श्रेणियां दी गई हैं।</p>
           </div>
           <div className="services-grid">
             {[
               { icon: "🪪", title: "Aadhaar & Identity", items: ["Aadhaar mobile number update", "Aadhaar email ID update", "Aadhaar address / pincode update", "PAN Card", "Voter ID"] },
               { icon: "📄", title: "Certificates & Citizen Services", items: ["Income Certificate", "Caste Certificate", "Residence / Domicile Certificate", "EWS Certificate", "Jeevan Pramaan (Digital Life Certificate)", "मुख्यमंत्री कन्या सुमंगला योजना"] },
               { icon: "🌱", title: "Welfare & Registration", items: ["Ayushman Card", "e-Shram Registration", "PM-KISAN", "FSSAI Registration / License", "GST Registration", "Udyam / MSME Registration"] },
-              { icon: "🛡️", title: "Insurance Services", items: ["Insurance policy / premium payment", "Insurance renewal", "Life Insurance", "General Insurance", "Health Insurance", "Motor Insurance"] },
+              { icon: "🛡️", title: "Insurance Services / बीमा सेवाएं", items: ["Insurance policy / premium payment", "Insurance renewal", "Life Insurance", "General Insurance", "Health Insurance", "Motor Insurance"] },
+              { icon: "🧾", title: "Other CSC Services / अन्य CSC सेवाएं", items: ["Various government forms", "Digital payments", "Online portal assistance", "Other CSC services (subject to availability)"] },
             ].map((group) => (
               <article key={group.title} className="service-card" style={{ cursor: "default" }}>
                 <div className="service-icon">{group.icon}</div>
@@ -304,7 +306,16 @@ export default function Home() {
             ))}
           </div>
           <p style={{ marginTop: "1rem", fontSize: "0.9rem" }}>
-            CSC appointment options include these services and “Other CSC Service.” Specific service access, eligibility, fees, documents, and processing times must be confirmed with the official service portal or at the center. Reference: <a href="https://jaankari.csccloud.in/" target="_blank" rel="noopener noreferrer">CSC Jaankari Portal</a>.
+            CSC अपॉइंटमेंट चयन में “Other CSC Service” सहित सेवाएं उपलब्ध हो सकती हैं। सेवा की उपलब्धता, पात्रता, शुल्क, आवश्यक दस्तावेज़ और प्रोसेसिंग समय संबंधित आधिकारिक पोर्टल या केंद्र पर पहले से पुष्टि करें। संदर्भ: <a href="https://jaankari.csccloud.in/" target="_blank" rel="noopener noreferrer">CSC Jaankari Portal</a>.
+          </p>
+          <div className="about-us-card" style={{ marginTop: "1.25rem" }}>
+            <h3>केंद्र का पता, समय और संपर्क</h3>
+            <p><strong>पता:</strong> पुराना बिजली ऑफिस, आगरा रोड, रोडवेज बस स्टैंड के पास, शिकोहाबाद, उत्तर प्रदेश — 283135</p>
+            <p><strong>समय:</strong> सोमवार से रविवार, सुबह 9:00 बजे से शाम 7:00 बजे तक</p>
+            <p><strong>फोन:</strong> <a href="tel:+918937887070">+91-8937887070</a></p>
+            <p><strong>ईमेल:</strong> <a href="mailto:support@cscskb.online">support@cscskb.online</a></p>
+            <p><strong>वेबसाइट:</strong> <a href="https://www.cscskb.online/">www.cscskb.online</a></p>
+          </div>
           </p>
         </section>
 
