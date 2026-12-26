@@ -31,7 +31,7 @@ function labeledDate(text: string, labels: string[]): string | null {
   // Official PDFs often flatten table cells into a single line. Limit the search
   // window and stop at the next date-field label so a nearby unrelated date
   // (e.g. notice publication date) is not assigned to this field.
-  const normalized = text.replace(/\\s+/g, " ").replace(/\\u00a0/g, " ");
+  const normalized = text.replace(/\s+/g, " ").replace(/\u00a0/g, " ");
   const boundary = "(?:commencement of online registration|application start|online application|registration starts|last date|closing date|closure of registration|correction window|correction date|edit window|date of online examination|date of examination|exam schedule|admit card date|result date|आवेदन प्रारम्भ|आवेदन प्रारंभ|आवेदन शुरू|अंतिम तिथि|संशोधन की तिथि|परीक्षा की तिथि)";
   for (const label of labels) {
     const pattern = new RegExp(label + "[\\s:–—-]{0,80}([^]{0,180}?)(" + DATE + ")", "i");
@@ -86,7 +86,7 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
   const finalUrl = response.url || url;
   if (new URL(finalUrl).hostname.toLowerCase() !== new URL(url).hostname.toLowerCase()) throw new Error("Official source redirected outside the requested host.");
   const type = response.headers.get("content-type") || "";
-  if (/pdf/i.test(type) || /\\.pdf(?:$|[?#])/i.test(finalUrl)) {
+  if (/pdf/i.test(type) || /\.pdf(?:$|[?#])/i.test(finalUrl)) {
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.byteLength > 18_000_000) throw new Error("PDF exceeds the 18 MB extraction limit.");
     const pdf = await (pdfjsLib as any).getDocument({ data: bytes, useSystemFonts: true }).promise;
@@ -96,7 +96,7 @@ async function fetchOfficial(url: string): Promise<{text:string; links:string[]}
       const pageContent = await page.getTextContent();
       pages.push((pageContent.items || []).map((item: any) => typeof item.str === "string" ? item.str : "").join(" "));
     }
-    const text = pages.join("\\n").replace(/\\s+/g, " ").trim();
+    const text = pages.join("\n").replace(/\s+/g, " ").trim();
     if (!text) throw new Error("PDF contains no selectable text; scanned-image OCR is not yet supported.");
     return { text: text.slice(0, 60000), links: [] };
   }
