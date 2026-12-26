@@ -333,7 +333,7 @@ export default function CSCLiveVoiceAssistant() {
             <label style={{fontSize:12}}>Width px<input type="number" min="1" max="4000" value={targetWidth} onChange={e=>setTargetWidth(e.target.value)} style={{width:"100%",padding:7,border:"1px solid #cbd8d0",borderRadius:6}}/></label>
             <label style={{fontSize:12}}>Height px<input type="number" min="1" max="4000" value={targetHeight} onChange={e=>setTargetHeight(e.target.value)} style={{width:"100%",padding:7,border:"1px solid #cbd8d0",borderRadius:6}}/></label>
           </div>
-          <div style={{display:"flex",gap:8}}><button type="button" className="voice-action" disabled={docBusy} onClick={processRecruitmentImage}>{docBusy ? "Processing…" : "Image process & download"}</button><button type="button" onClick={()=>setDocAgentOpen(false)} style={{border:"1px solid #cbd8d0",borderRadius:8,padding:"10px",background:"#fff"}}>बंद करें</button></div>
+          <div style={{display:"flex",gap:8}}><button type="button" className="voice-action" aria-label="Process and download recruitment image" disabled={docBusy} onClick={processRecruitmentImage}>{docBusy ? "Processing…" : "Image process & download"}</button><button type="button" aria-label="Close recruitment document agent" onClick={()=>setDocAgentOpen(false)} style={{border:"1px solid #cbd8d0",borderRadius:8,padding:"10px",background:"#fff"}}>बंद करें</button></div>
         </div>}
         <div className="voice-options">
           <label className="voice-language-label" htmlFor="voice-language">Speech / भाषा</label>
@@ -341,13 +341,13 @@ export default function CSCLiveVoiceAssistant() {
             <option value="hi-IN">हिंदी (Hindi)</option>
             <option value="en-IN">English</option>
           </select>
-          <button type="button" onClick={()=>setDocAgentOpen(v=>!v)}>🗂 भर्ती Document Agent</button>
-          <button onClick={startListening} disabled={listening || busy}>{listening ? "🎙 सुन रहा हूँ…" : "🎙 बोलें"}</button>
+          <button type="button" aria-expanded={docAgentOpen} aria-controls="recruitment-document-agent" onClick={()=>setDocAgentOpen(v=>!v)}>🗂 भर्ती Document Agent</button>
+          <button type="button" aria-label={listening ? "Listening to voice input" : "Start voice input"} onClick={startListening} disabled={listening || busy}>{listening ? "🎙 सुन रहा हूँ…" : "🎙 बोलें"}</button>
           <button type="button" onClick={stopVoice} aria-label="Stop voice and remain in assistant">⏹ Stop</button>
           <button className="voice-book-button" type="button" onClick={openBooking}>📅 Book Appointment</button>
           <button type="button" onClick={clearChatHistory}>🗑 चैट मिटाएँ</button>
           <a href="/privacy/data-deletion" style={{display:"inline-flex",alignItems:"center",border:"1px solid #d0ddd4",background:"#fff",color:"#234735",borderRadius:8,padding:"8px 10px",textDecoration:"none"}}>Personal data deletion</a>
-          <button onClick={() => setSpeaking((value) => !value)}>{speaking ? "🔊 Voice on" : "🔇 Voice off"}</button>
+          <button type="button" aria-pressed={speaking} aria-label={speaking ? "Turn voice responses off" : "Turn voice responses on"} onClick={() => setSpeaking((value) => !value)}>{speaking ? "🔊 Voice on" : "🔇 Voice off"}</button>
           <span>Natural voice: device-supported Hindi / English</span>
         </div>
         <form className="voice-form" onSubmit={send}>
@@ -355,8 +355,8 @@ export default function CSCLiveVoiceAssistant() {
           <button className="voice-action" type="submit" disabled={busy || !input.trim()}>{busy ? "…" : "Send"}</button>
         </form>
       </section>}
-      {!open && !isDocumentEditor && <button className="voice-fab" onClick={() => { setOpen(true); setMinimized(false); }} aria-label="Open AI voice assistant">🎙 Ask AI</button>}
-      {open && minimized && !isDocumentEditor && <button className="voice-fab" style={{ bottom: 20, right: 20 }} onClick={() => setMinimized(false)} aria-label="Expand AI voice assistant">🎙 Open Assistant</button>}
+      {!open && !isDocumentEditor && <button type="button" className="voice-fab" onClick={() => { setOpen(true); setMinimized(false); }} aria-label="Open AI voice assistant">🎙 Ask AI</button>}
+      {open && minimized && !isDocumentEditor && <button type="button" className="voice-fab" style={{ bottom: 20, right: 20 }} onClick={() => setMinimized(false)} aria-label="Expand AI voice assistant">🎙 Open Assistant</button>}
     </>
   );
 }
