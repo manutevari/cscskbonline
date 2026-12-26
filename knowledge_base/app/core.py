@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     kb_api_token: SecretStr
     kb_allowed_origins: str = "https://cscskb.online,https://www.cscskb.online"
     max_upload_bytes: int = 15_000_000
+    pinecone_api_key: SecretStr | None = None
+    pinecone_index: str | None = None
+    pinecone_namespace: str = "cscskb-knowledge"
 
     @field_validator("embedding_dimensions")
     @classmethod

@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core import get_settings
 from .models import ApprovalRequest, DocumentMetadata, IngestResponse, KnowledgeStatus, QueryRequest, QueryResponse
-from .service import ingest, retrieve, clients
+from .service import ingest, retrieve, clients, pinecone_index
 from .agent import agent
 from .agent_models import AgentRequest, AgentResponse
 from langchain_core.messages import HumanMessage
@@ -92,4 +92,10 @@ def review_document(document_id: str, request: ApprovalRequest):
         "status": status, "reviewed_by": request.reviewer_id,
         "review_reason": request.reason, "reviewed_at": datetime.now(timezone.utc).isoformat(),
     }).eq("id", document_id).execute()
+    index = pinecone_index()
+    if index is not None:
+        chunks = db.table("knowledge_chunks").select("chunk_index").eq("document_id", document_id).execute().data or []
+        namespace = settings.pinecone_namespace
+        for chunk in chunks:
+            index.update(id=f"{document_id}:{chunk['chunk_index']}", set_metadata={"status": status}, namespace=namespace)
     return {"document_id": document_id, "status": status}

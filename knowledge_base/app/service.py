@@ -14,6 +14,14 @@ from .core import get_settings
 from .models import Citation, DocumentMetadata, KnowledgeStatus, QueryRequest, QueryResponse
 
 
+def pinecone_index():
+    settings = get_settings()
+    if not settings.pinecone_api_key or not settings.pinecone_index:
+        return None
+    from pinecone import Pinecone
+    return Pinecone(api_key=settings.pinecone_api_key.get_secret_value()).Index(settings.pinecone_index)
+
+
 def clients() -> tuple[Client, OpenAI]:
     s = get_settings()
     db = create_client(s.supabase_url, s.supabase_service_role_key.get_secret_value())
@@ -81,6 +89,22 @@ def ingest(filename: str, payload: bytes, metadata: DocumentMetadata) -> tuple[s
     try:
         for offset in range(0, len(rows), 50):
             db.table("knowledge_chunks").insert(rows[offset:offset + 50]).execute()
+        index = pinecone_index()
+        if index is not None:
+            settings = get_settings()
+            records = [{
+                "id": f"{document_id}:{i}", "values": vectors[i], "metadata": {
+                    "document_id": document_id, "chunk_index": i, "content": chunk,
+                    "status": KnowledgeStatus.PENDING_REVIEW.value, "category": metadata.category,
+                    "language": metadata.language, "title": metadata.title,
+                    "source_name": metadata.source_name, "source_url": str(metadata.source_url or ""),
+                    "issuing_authority": metadata.issuing_authority or "",
+                    "published_on": metadata.published_on.isoformat() if metadata.published_on else "",
+                    "effective_until": metadata.effective_until.isoformat() if metadata.effective_until else "",
+                }
+            } for i, chunk in enumerate(chunks)]
+            for offset in range(0, len(records), 100):
+                index.upsert(vectors=records[offset:offset + 100], namespace=settings.pinecone_namespace)
     except Exception:
         db.table("knowledge_documents").update({"status": "rejected"}).eq("id", document_id).execute()
         raise
@@ -90,12 +114,31 @@ def ingest(filename: str, payload: bytes, metadata: DocumentMetadata) -> tuple[s
 def retrieve(request: QueryRequest) -> QueryResponse:
     db, ai = clients()
     vector = embed(ai, [request.question])[0]
-    result = db.rpc("match_csc_knowledge", {
-        "query_embedding": vector,
-        "match_count": request.top_k,
-        "filter_category": request.category,
-    }).execute()
-    rows = result.data or []
+    index = pinecone_index()
+    if index is not None:
+        filter_metadata = {"status": KnowledgeStatus.PUBLISHED.value}
+        if request.category:
+            filter_metadata["category"] = request.category
+        result = index.query(vector=vector, top_k=request.top_k, namespace=get_settings().pinecone_namespace,
+                             include_metadata=True, filter=filter_metadata)
+        matches = result.get("matches", []) if isinstance(result, dict) else getattr(result, "matches", [])
+        rows = []
+        for match in matches:
+            meta = match.get("metadata", {}) if isinstance(match, dict) else getattr(match, "metadata", {}) or {}
+            score = match.get("score", 0.0) if isinstance(match, dict) else getattr(match, "score", 0.0)
+            rows.append({
+                "document_id": meta.get("document_id", ""), "title": meta.get("title", "Untitled"),
+                "source_name": meta.get("source_name", "Unknown source"), "source_url": meta.get("source_url") or None,
+                "issuing_authority": meta.get("issuing_authority") or None,
+                "published_on": meta.get("published_on") or None, "effective_until": meta.get("effective_until") or None,
+                "chunk_index": int(meta.get("chunk_index", 0)), "similarity": float(score),
+                "content": meta.get("content", ""),
+            })
+    else:
+        result = db.rpc("match_csc_knowledge", {
+            "query_embedding": vector, "match_count": request.top_k, "filter_category": request.category,
+        }).execute()
+        rows = result.data or []
     citations = [Citation(
         document_id=row["document_id"], title=row["title"], source_name=row["source_name"],
         source_url=row.get("source_url"), issuing_authority=row.get("issuing_authority"),

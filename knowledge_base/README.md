@@ -47,3 +47,16 @@ All endpoints except health require `Authorization: Bearer $KB_API_TOKEN`. Keep 
 - The initial chat/classifier model is set to gpt-4o-mini; verify availability on the selected OpenAI-compatible endpoint before deployment.
 - Add multilingual reranking and hybrid lexical/vector search after baseline retrieval evaluation.
 - Preserve human approval: the model cannot publish documents or approve its own uploads.
+
+
+## Optional Pinecone vector search
+
+Pinecone can be enabled as the vector retrieval backend while Supabase Postgres remains the source of truth for documents, review state, and metadata. If `PINECONE_API_KEY` or `PINECONE_INDEX` is absent, retrieval uses the existing pgvector RPC.
+
+Configure these server-side environment variables:
+
+- `PINECONE_API_KEY` — Pinecone API key.
+- `PINECONE_INDEX` — existing Pinecone index name, configured for 1536 dimensions and cosine similarity to match `text-embedding-3-small`.
+- `PINECONE_NAMESPACE` — optional namespace; defaults to `cscskb-knowledge`.
+
+Document chunks are upserted with `pending_review` metadata. The review endpoint updates the vector metadata to `published` or `rejected`; retrieval filters to `published` chunks only. Keep the Pinecone index credentials private and set them only in the API service environment. Existing Supabase pgvector storage remains enabled as a fallback path.
