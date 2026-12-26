@@ -40,7 +40,7 @@ export default function CSCourseOffersPage() {
     </header>
 
     <div style={{ background: "#bd1019", color: "#fff", padding: "11px 20px", fontSize: 13, fontWeight: 700 }}>
-      <span style={{ marginRight: 18 }}>📢 CSC COURSE UPDATES</span>
+      <span aria-hidden="true" style={{ marginRight: 18 }}>📢</span><span>CSC COURSE UPDATES</span>
       <span style={{ fontWeight: 500 }}>केवल आधिकारिक रूप से सत्यापित कोर्स, शुल्क और पंजीकरण लिंक प्रकाशित किए जाएँगे।</span>
     </div>
 
@@ -58,21 +58,21 @@ export default function CSCourseOffersPage() {
       <div style={{ minWidth: 0 }}>
         <section style={{ ...panel, overflow: "hidden" }}>
           <div style={{ padding: "16px 20px", background: "linear-gradient(90deg,#eaf3ff,#f4f9ff)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <div><h2 style={{ margin: 0, fontSize: 24 }}>CSC Courses</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>Learn | Prepare | Upgrade Your Skills</p></div>
+            <div><h1 style={{ margin: 0, fontSize: 24 }}>CSC Courses</h1><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>Learn | Prepare | Upgrade Your Skills</p></div>
             <div style={{ display: "flex", gap: 15, flexWrap: "wrap", fontSize: 12, fontWeight: 750 }}><span>✓ आधिकारिक जानकारी</span><span>◉ शुल्क सत्यापन</span><span>♧ करियर कौशल</span></div>
           </div>
           <div style={{ margin: 14, padding: "18px clamp(16px, 3vw, 30px)", borderRadius: 10, color: "#fff", background: "linear-gradient(110deg,#193fa7 0%,#5146bd 58%,#f3b93b 100%)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
-            <div><h1 style={{ margin: 0, fontSize: "clamp(24px, 3vw, 34px)" }}>CSC Course Information</h1><p style={{ margin: "8px 0 0", lineHeight: 1.5 }}>अपने लक्ष्य के लिए सही प्रशिक्षण खोजें—बिना अपुष्ट ऑफ़र के।</p></div>
+            <div><h2 style={{ margin: 0, fontSize: "clamp(24px, 3vw, 34px)" }}>CSC Course Information</h2><p style={{ margin: "8px 0 0", lineHeight: 1.5 }}>अपने लक्ष्य के लिए सही प्रशिक्षण खोजें—बिना अपुष्ट ऑफ़र के।</p></div>
             <div style={{ background: "#fff", color: ink, borderRadius: 9, padding: 13, maxWidth: 300 }}><strong style={{ color: "#9a3412" }}>कीमत और ऑफ़र</strong><div style={{ fontSize: 14, fontWeight: 800, marginTop: 5 }}>आधिकारिक पुष्टि के बाद</div><small style={{ color: "#64748b" }}>₹500/वर्ष जैसी कीमतें बिना सत्यापन नहीं दिखाई जाएँगी।</small></div>
           </div>
         </section>
 
         <section id="course-catalog" style={{ ...panel, marginTop: 14, padding: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}><div><h2 style={{ margin: 0, fontSize: 21 }}>Course Catalogue</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>कोर्स, कीमत और खरीद लिंक सत्यापन के बाद ही सक्रिय होंगे।</p></div><input aria-label="कोर्स खोजें" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search courses..." style={{ padding: 11, border: "1px solid #cbd5e1", borderRadius: 8, width: "min(240px, 100%)", boxSizing: "border-box" }} /></div>
-          <div aria-label="कोर्स श्रेणियाँ" style={{ display: "flex", gap: 7, overflowX: "auto", padding: "16px 0 8px" }}>{categories.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} aria-pressed={category === item} style={{ whiteSpace: "nowrap", border: "1px solid " + (category === item ? blue : "#dbe4f0"), background: category === item ? blue : "#f7f9fc", color: category === item ? "#fff" : "#26364d", borderRadius: 24, padding: "9px 14px", fontWeight: 750, cursor: "pointer" }}>{item}</button>)}</div>
+          <div role="group" aria-label="कोर्स श्रेणियाँ" style={{ display: "flex", gap: 7, overflowX: "auto", padding: "16px 0 8px" }}>{categories.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} aria-pressed={category === item} style={{ whiteSpace: "nowrap", border: "1px solid " + (category === item ? blue : "#dbe4f0"), background: category === item ? blue : "#f7f9fc", color: category === item ? "#fff" : "#26364d", borderRadius: 24, padding: "9px 14px", fontWeight: 750, cursor: "pointer" }}>{item}</button>)}</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 245px), 1fr))", gap: 12, marginTop: 10 }}>
             {visible.map((course, i) => <article key={course.title} style={{ border: "1px solid #e0e7f1", borderRadius: 11, overflow: "hidden", display: "flex", flexDirection: "column", minWidth: 0, background: "#fff" }}>
-              <div style={{ minHeight: 92, display: "grid", placeItems: "center", background: ["#eaf2ff", "#e4f8f0", "#fff1df", "#f4eaff", "#e8f6fb", "#fdf0f2"][i % 6], fontSize: 38 }}>{["🎓", "💻", "🧩", "📘", "🗂️", "🏅"][i % 6]}</div>
+              <div aria-hidden="true" style={{ minHeight: 92, display: "grid", placeItems: "center", background: ["#eaf2ff", "#e4f8f0", "#fff1df", "#f4eaff", "#e8f6fb", "#fdf0f2"][i % 6], fontSize: 38 }}>{["🎓", "💻", "🧩", "📘", "🗂️", "🏅"][i % 6]}</div>
               <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, flex: 1 }}>
                 <span style={{ alignSelf: "start", borderRadius: 5, padding: "5px 8px", background: "#edf4ff", color: "#1746a2", fontSize: 10, fontWeight: 850 }}>{course.category}</span>
                 <h3 style={{ margin: 0, fontSize: 16, lineHeight: 1.35 }}>{course.title}</h3>
