@@ -103,9 +103,28 @@ def ingest(filename: str, payload: bytes, metadata: DocumentMetadata) -> tuple[s
                     "effective_until": metadata.effective_until.isoformat() if metadata.effective_until else "",
                 }
             } for i, chunk in enumerate(chunks)]
+            ledger_rows = [{
+                "document_id": document_id, "chunk_index": i, "vector_id": record["id"],
+                "namespace": settings.pinecone_namespace, "sync_status": "pending", "attempts": 1,
+            } for i, record in enumerate(records)]
+            db.table("knowledge_vector_sync").upsert(
+                ledger_rows, on_conflict="document_id,chunk_index"
+            ).execute()
             for offset in range(0, len(records), 100):
                 index.upsert(vectors=records[offset:offset + 100], namespace=settings.pinecone_namespace)
-    except Exception:
+            db.table("knowledge_vector_sync").update({
+                "sync_status": "synced", "last_error": None,
+                "synced_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }).eq("document_id", document_id).execute()
+    except Exception as exc:
+        try:
+            db.table("knowledge_vector_sync").update({
+                "sync_status": "failed", "last_error": str(exc)[:1000],
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }).eq("document_id", document_id).execute()
+        except Exception:
+            pass
         db.table("knowledge_documents").update({"status": "rejected"}).eq("id", document_id).execute()
         raise
     return document_id, len(chunks)
