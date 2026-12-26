@@ -40,7 +40,7 @@ const GOOGLE_REVIEW_LINKS = [
 const STATS = [
   { icon: "📋", value: "CSC", label: "Service Guidance" },
   { icon: "🗣️", value: "Hindi / English", label: "Languages" },
-  { icon: "🕘", value: "9 AM – 7 PM", label: "Listed Center Hours" },
+  { icon: "🕘", value: "सुबह 9 बजे – शाम 7 बजे", label: "केंद्र का समय" },
   { icon: "📍", value: "Shikohabad", label: "Local Center" },
 ];
 
@@ -446,7 +446,7 @@ export default function Home() {
 
           <div className="stats-panel">
             {STATS.map((s) => (
-              <div key={s.label} className="stat-item">
+              <div key={s.label} className={`stat-item ${s.label === "केंद्र का समय" ? "stat-hours" : ""}`}>
                 <div className="stat-icon">{s.icon}</div>
                 <div className="stat-value">{s.value}</div>
                 <div className="stat-label">{s.label}</div>
