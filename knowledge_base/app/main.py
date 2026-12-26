@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core import get_settings
 from .models import ApprovalRequest, DocumentMetadata, IngestResponse, KnowledgeStatus, QueryRequest, QueryResponse
-from .service import ingest, retrieve, clients, pinecone_index, retry_vector_sync
+from .service import ingest, retrieve, clients, pinecone_index, retry_vector_sync, retry_request
 from .agent import agent
 from .agent_models import AgentRequest, AgentResponse
 from langchain_core.messages import HumanMessage
@@ -111,7 +111,7 @@ def review_document(document_id: str, request: ApprovalRequest):
         for chunk in chunks:
             vector_id = f"{document_id}:{chunk['chunk_index']}"
             try:
-                index.update(id=vector_id, set_metadata={"status": status}, namespace=namespace)
+                retry_request(lambda: index.update(id=vector_id, set_metadata={"status": status}, namespace=namespace))
                 db.table("knowledge_vector_sync").update({
                     "sync_status": "synced", "last_error": None,
                     "metadata_updated_at": datetime.now(timezone.utc).isoformat(),
@@ -120,7 +120,6 @@ def review_document(document_id: str, request: ApprovalRequest):
             except Exception as exc:
                 db.table("knowledge_vector_sync").update({
                     "sync_status": "failed", "last_error": str(exc)[:1000],
-                    "attempts": 1,
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 }).eq("document_id", document_id).eq("chunk_index", chunk["chunk_index"]).execute()
                 raise HTTPException(status_code=502, detail="Vector status synchronization failed; review status saved, vector metadata sync requires retry") from exc
