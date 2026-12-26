@@ -61,23 +61,35 @@ async function readDatabaseRecords() {
     const isVerified = row.verification_status === "verified";
     const fields: Record<string, string> = {};
     const dateStatuses: Record<string, "verified" | "unverified"> = {};
+    const dateAliases: Record<(typeof DATE_FIELDS)[number], string[]> = {
+      start: ["start", "formStartDate", "form_start_date", "applicationStart", "application_start", "application_start_date"],
+      last: ["last", "lastDate", "applicationEnd", "application_end", "applicationEndDate", "last_date", "lastDateToApply"],
+      correction: ["correction", "correctionDate", "correction_date", "correctionWindow", "correction_window", "correctionStartDate"],
+      examDate: ["examDate", "exam_date", "dateOfExam"],
+      admit: ["admit", "admitCardDate", "admit_card_date", "hallTicketDate"],
+      result: ["result", "resultDate", "result_date"]
+    };
     for (const field of DATE_FIELDS) {
-      const entry = row.candidate_dates?.[field];
-      // Legacy date strings are shown for verified records and clearly marked
-      // unverified for pending-review records, only when the row source is official.
-      if (validDate(entry)) {
-        fields[field] = entry;
+      const dates = row.candidate_dates && typeof row.candidate_dates === "object" ? row.candidate_dates : {};
+      const alias = dateAliases[field].find(name => dates[name] !== undefined && dates[name] !== null && dates[name] !== "");
+      const entry = alias ? dates[alias] : undefined;
+      const entryDate = typeof entry === "string" ? entry : entry && typeof entry === "object" ? entry.date : undefined;
+      // Support canonical and legacy aliases, including structured date records.
+      // The recruitment row itself must still have a verified/pending-review status
+      // and an allowlisted official source URL.
+      if (validDate(entryDate) && (typeof entry === "string" || entry.status === "verified" || entry.status === "confirmed" || isVerified)) {
+        fields[field] = entryDate;
         dateStatuses[field] = isVerified ? "verified" : "unverified";
         continue;
       }
-      // Expected dates are shown only when the record carries a rationale and
-      // its source URL is on the official-domain allowlist. The UI labels them.
+      // Tentative estimates require a rationale and an official source, and remain
+      // visibly unverified in the public register.
       if (entry && typeof entry === "object" && validDate(entry.date)
           && entry.status === "expected"
           && typeof entry.rationale === "string" && entry.rationale.trim()
           && isOfficialUrl(entry.source_url || row.source_url)) {
         fields[field] = "Expected (Tentative): " + entry.date;
-        dateStatuses[field] = isVerified ? "unverified" : "unverified";
+        dateStatuses[field] = "unverified";
       }
     }
     return Object.keys(fields).length ? [{ exam: row.organization, fields, dateStatuses, verificationStatus: isVerified ? "verified" : "unverified", sourceUrl: row.source_url }] : [];
