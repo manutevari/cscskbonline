@@ -1685,9 +1685,13 @@ footer {
 @media(max-width:380px){.csc-appt-month-grid{gap:3px}.csc-appt-month-grid .csc-appt-date{min-height:40px}.csc-appt-month-grid .csc-appt-date span{font-size:7px}}
 
 
-/* Keep page tiles/content clear of the fixed appointment CTA and mobile safe area. */
-.container {
-  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+/* Reserve scrollable space beneath the footer for fixed mobile controls. */
+body {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+
+footer {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
 }
 
 .csc-appt-float {
@@ -1695,8 +1699,12 @@ footer {
 }
 
 @media (max-width: 640px) {
-  .container {
-    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
+  body {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  footer {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
   }
 
   .csc-appt-float {
