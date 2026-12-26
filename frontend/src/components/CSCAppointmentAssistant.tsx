@@ -107,6 +107,7 @@ export default function CSCAppointmentAssistant() {
   const [calendarMonth, setCalendarMonth] = useState(todayISO().slice(0, 7));
   const [time, setTime] = useState(SLOTS[0]);
   const [remarks, setRemarks] = useState("");
+  const [consent, setConsent] = useState(false);
   const [bookedSlots, setBookedSlots] = useState<string[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [availabilityError, setAvailabilityError] = useState("");
@@ -196,6 +197,10 @@ export default function CSCAppointmentAssistant() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!consent) {
+      setSubmitError("Please provide consent to the personal data disclaimer before booking.");
+      return;
+    }
     if (!name.trim() || !/^[0-9]{10}$/.test(mobile) || !service || !date || !time) {
       setSubmitError("Please complete all required appointment details.");
       return;
@@ -234,6 +239,7 @@ export default function CSCAppointmentAssistant() {
     setCalendarMonth(todayISO().slice(0, 7));
     setTime(SLOTS[0]);
     setRemarks("");
+    setConsent(false);
     setBookedSlots([]);
     setSubmitError("");
     setMode("book");
@@ -321,6 +327,14 @@ export default function CSCAppointmentAssistant() {
                 </div>
 
                 <label>Remarks<textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Optional — tell us what you need" rows={3} /></label>
+                <div className="csc-appt-consent" style={{ border: "1px solid #d1d5db", borderRadius: "10px", padding: "12px", margin: "12px 0" }}>
+                  <label style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: "pointer" }}>
+                    <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required aria-describedby="csc-appt-consent-disclaimer" style={{ marginTop: "4px" }} />
+                    <span><strong>Consent to Personal Data Use (Required)</strong>
+                      <small id="csc-appt-consent-disclaimer" style={{ display: "block", marginTop: "6px" }}>I consent to CSC SKB Online collecting and using the personal details I provide (name, mobile number, selected service, appointment date/time and remarks) to schedule, manage and contact me about this appointment. I have read the <a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</small>
+                    </span>
+                  </label>
+                </div>
                 {submitError && <p className="csc-appt-error" role="alert">{submitError}</p>}
                 <div className="csc-appt-actions">
                   <button type="button" className="csc-appt-secondary" onClick={() => setMode("menu")}>Back</button>
