@@ -88,13 +88,15 @@ export async function POST(request: NextRequest) {
         // Keep the existing free-only requirement. Let OpenRouter choose an available free model,
         // then prefer the lower-latency provider for that model when multiple providers exist.
         model: "openrouter/free",
+        // Keep every fallback free to prevent accidental paid usage.
+        models: ["openrouter/free", "google/gemma-4-31b-it:free", "arcee-ai/trinity-large-preview:free"],
         provider: {
           sort: "latency",
           allow_fallbacks: true,
         },
         messages: [{ role: "system", content: SYSTEM + notificationContext }, ...history, { role: "user", content: message }],
         temperature: 0.35,
-        max_tokens: 500,
+        max_tokens: 700,
         stream: false,
       }),
       signal: AbortSignal.timeout(15000),
