@@ -145,9 +145,9 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
   } catch (error) {
     failures.push("Tavily: " + (error instanceof Error ? error.message : "search failed"));
   }
-  for (const domain of engine.officialDomains.slice(0,2)) {
+  for (const domain of engine.officialDomains.slice(0,1)) {
     const root = "https://" + domain + "/";
-    const candidates = [root, "https://" + domain + "/sitemap.xml"];
+    const candidates = [root];
     for (const url of candidates) {
       try {
         const page = await fetchOfficial(url);
@@ -163,7 +163,7 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
       }
     }
   }
-  const selected=discovered.slice(0,4);
+  const selected=discovered.slice(0,2);
   const now=new Date().toISOString();
   const notices:NoticeEvidence[]=[];
   for(const item of selected){
