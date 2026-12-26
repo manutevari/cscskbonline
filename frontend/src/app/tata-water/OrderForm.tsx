@@ -56,7 +56,7 @@ export default function OrderForm() {
 
   return (
     <>
-      <button className="tw-order-fab" onClick={() => setOpen(true)}>
+      <button type="button" className="tw-order-fab" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-controls="tw-order-dialog">
         📦 Bulk Order / Enquiry
       </button>
 
@@ -64,11 +64,13 @@ export default function OrderForm() {
         <div
           className="tw-order-overlay"
           role="dialog"
+          id="tw-order-dialog"
           aria-modal="true"
           aria-label="Tata Water bulk order"
         >
           <div className="tw-order-modal">
             <button
+              type="button"
               className="tw-order-close"
               onClick={() => setOpen(false)}
               aria-label="Close"
@@ -174,7 +176,7 @@ export default function OrderForm() {
 
             <div className="tw-payment-box-form">
               <div>
-                <span>💳</span>
+                <span aria-hidden="true">💳</span>
                 <div>
                   <strong>Online Payment</strong>
                   <small>Pay securely through Razorpay</small>
