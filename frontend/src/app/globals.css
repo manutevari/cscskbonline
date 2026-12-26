@@ -1790,3 +1790,23 @@ footer {
     font-size: .78rem;
   }
 }
+
+
+/* Clear vertical separation between the center-closure notice and scheme ticker. */
+.updates-bar-live.updates-bar-notice {
+  margin-bottom: 1.1rem;
+}
+.updates-bar-live.updates-bar-notice + .updates-bar-live:not(.updates-bar-notice) {
+  margin-top: 1.1rem;
+}
+@media (max-width: 640px) {
+  .updates-bar-live.updates-bar-notice {
+    margin-bottom: 1rem;
+    padding: .85rem .8rem;
+  }
+  .updates-bar-live.updates-bar-notice + .updates-bar-live:not(.updates-bar-notice) {
+    margin-top: 1rem;
+    padding-top: .85rem;
+    padding-bottom: .85rem;
+  }
+}
