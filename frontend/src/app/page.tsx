@@ -426,7 +426,7 @@ export default function Home() {
                   <div className="reviewer-avatar">{review.photoUrl ? <img src={review.photoUrl} alt="" width="40" height="40" style={{ borderRadius: "50%" }} /> : review.author.slice(0,1)}</div>
                   <div aria-label={review.rating + " out of 5 stars"} style={{ color: "#f5a623", marginBottom: "0.5rem" }}>{ "★".repeat(Math.max(0, Math.min(5, Math.round(review.rating))))}{ "☆".repeat(5-Math.max(0, Math.min(5, Math.round(review.rating))))}</div>
                   <p className="review-text">{review.text || "Rating submitted without review text."}</p>
-                  <div className="review-author-row"><div><div className="reviewer-name">{review.authorUrl ? <span>{review.author}</span> : review.author}</div><div className="reviewer-location">{review.published}</div></div></div>
+                  <div className="review-author-row"><div><div className="reviewer-name">{review.authorUrl ? <a href={review.authorUrl} target="_blank" rel="noopener noreferrer">{review.author}</a> : review.author}</div><div className="reviewer-location">{review.published}</div></div></div>
                 </a>
               )) : <div className="review-card"><div className="reviewer-name">Google Reviews</div><p className="review-text">{reviewsError || "Loading live reviews…"}</p><a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer">View reviews on Google Maps ↗</a></div>}
             </div>
