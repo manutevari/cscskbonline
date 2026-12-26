@@ -42,24 +42,24 @@ export default function DataDeletionPage() {
         </div>
         <form onSubmit={submit} style={{display:"grid",gap:14}}>
           <label style={{display:"grid",gap:6,fontWeight:700,fontSize:14}}>Request type
-            <select value={requestType} onChange={e=>setRequestType(e.target.value)} style={inputStyle}>
+            <select id="privacy-request-type" aria-label="Privacy request type" value={requestType} onChange={e=>setRequestType(e.target.value)} style={inputStyle}>
               <option value="personal_data_deletion">Request deletion of my personal data</option>
               <option value="access_or_correction">Ask about / correct my personal data</option>
             </select>
           </label>
           <label style={{display:"grid",gap:6,fontWeight:700,fontSize:14}}>Name (optional)
-            <input value={name} onChange={e=>setName(e.target.value)} maxLength={100} style={inputStyle} autoComplete="name" />
+            <input id="privacy-request-name" aria-label="Name (optional)" value={name} onChange={e=>setName(e.target.value)} maxLength={100} style={inputStyle} autoComplete="name" />
           </label>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>
             <label style={{display:"grid",gap:6,fontWeight:700,fontSize:14}}>Email (provide email or mobile)
-              <input type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} style={inputStyle} autoComplete="email" />
+              <input id="privacy-request-email" aria-label="Email address" type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} style={inputStyle} autoComplete="email" />
             </label>
             <label style={{display:"grid",gap:6,fontWeight:700,fontSize:14}}>Mobile (provide email or mobile)
-              <input inputMode="tel" value={mobile} onChange={e=>setMobile(e.target.value.replace(/[^0-9+ ]/g,"").slice(0,20))} maxLength={20} style={inputStyle} autoComplete="tel" />
+              <input id="privacy-request-mobile" aria-label="Mobile number" inputMode="tel" value={mobile} onChange={e=>setMobile(e.target.value.replace(/[^0-9+ ]/g,"").slice(0,20))} maxLength={20} style={inputStyle} autoComplete="tel" />
             </label>
           </div>
           <label style={{display:"grid",gap:6,fontWeight:700,fontSize:14}}>Details (optional; do not include sensitive IDs)
-            <textarea value={details} onChange={e=>setDetails(e.target.value)} maxLength={1000} rows={4} style={{...inputStyle,resize:"vertical"}} placeholder="For example, appointment date or the type of information you are referring to." />
+            <textarea id="privacy-request-details" aria-label="Privacy request details (optional)" value={details} onChange={e=>setDetails(e.target.value)} maxLength={1000} rows={4} style={{...inputStyle,resize:"vertical"}} placeholder="For example, appointment date or the type of information you are referring to." />
           </label>
           <label style={{display:"flex",alignItems:"flex-start",gap:10,fontSize:13,lineHeight:1.6}}>
             <input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required style={{marginTop:4}} />
