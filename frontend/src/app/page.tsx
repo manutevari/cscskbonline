@@ -316,7 +316,6 @@ export default function Home() {
             <p><strong>ईमेल:</strong> <a href="mailto:support@cscskb.online">support@cscskb.online</a></p>
             <p><strong>वेबसाइट:</strong> <a href="https://www.cscskb.online/">www.cscskb.online</a></p>
           </div>
-          </p>
         </section>
 
         {/* AI ASSISTANT + MAP */}
