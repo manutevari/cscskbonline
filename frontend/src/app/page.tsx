@@ -213,7 +213,7 @@ export default function Home() {
               <h1 className="hero-csc">CSC</h1>
               <h2 className="hero-center-name">Ankit Tiwari CSC Center</h2>
               <p className="hero-tagline">
-                Information and assistance for Digital India services, government schemes, and online solutions.
+                शिकोहाबाद में डिजिटल इंडिया सेवाओं, सरकारी योजनाओं, ऑनलाइन आवेदन और AI आधारित जानकारी के लिए आपका विश्वसनीय CSC सेवा केंद्र।
               </p>
               <div className="hero-badges">
                 <div className="hero-badge">
