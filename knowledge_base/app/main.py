@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core import get_settings
 from .models import ApprovalRequest, DocumentMetadata, IngestResponse, KnowledgeStatus, QueryRequest, QueryResponse
-from .service import ingest, retrieve, clients, pinecone_index
+from .service import ingest, retrieve, clients, pinecone_index, retry_vector_sync
 from .agent import agent
 from .agent_models import AgentRequest, AgentResponse
 from langchain_core.messages import HumanMessage
@@ -46,6 +46,18 @@ async def upload_document(file: UploadFile = File(...), metadata_json: str = Hea
                               chunk_count=count, message="Document ingested and awaiting human approval.")
     except (ValueError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/v1/admin/vector-sync/retry", dependencies=[Depends(require_token)])
+def retry_pending_vector_sync(limit: int = 50):
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    try:
+        return retry_vector_sync(limit=limit)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Vector synchronization retry is temporarily unavailable") from exc
 
 
 @app.post("/v1/query", response_model=QueryResponse, dependencies=[Depends(require_token)])
