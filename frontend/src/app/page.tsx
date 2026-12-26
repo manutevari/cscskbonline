@@ -132,6 +132,7 @@ export default function Home() {
 
   return (
     <div>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       {/* Hidden Audio */}
       <audio ref={audioRef} loop preload="none">
         <source src="/audio/TIWARIJIKCSCENTER.mp3" type="audio/mpeg" />
@@ -139,7 +140,7 @@ export default function Home() {
       </audio>
 
       {/* NAVBAR */}
-      <nav className="navbar">
+      <nav className="navbar" aria-label="Primary navigation">
         <div className="navbar-logo">
           <div>
             <div className="logo-csc">CSC</div>
@@ -157,7 +158,7 @@ export default function Home() {
             { icon: "📞", label: "Contact Us", href: "#footer" },
           ].map((link) => (
             <a key={link.label} href={link.href} className="nav-link" target={link.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">
-              <span>{link.icon}</span>
+              <span aria-hidden="true">{link.icon}</span>
               <span>{link.label}</span>
             </a>
           ))}
@@ -168,7 +169,7 @@ export default function Home() {
             <div className="music-label">🎵 Background Music</div>
             <div className="music-status">{isPlaying ? "Playing..." : "Paused"}</div>
           </div>
-          <button className="music-btn" onClick={toggleMusic} title="Toggle music">
+          <button type="button" className="music-btn" onClick={toggleMusic} aria-label={isPlaying ? "Pause background music" : "Play background music"} title="Toggle music">
             {isPlaying ? "⏸" : "▶️"}
           </button>
         </div>
@@ -195,7 +196,7 @@ export default function Home() {
         </a>
       </div>
 
-      <div className="container">
+      <main id="main-content" tabIndex={-1}><div className="container">
 
         {/* HERO */}
         <section className="hero-section">
@@ -255,7 +256,7 @@ export default function Home() {
                   { icon: "⚡", color: "#ffc107", bg: "rgba(255,193,7,0.15)", text: "त्वरित, पारदर्शी और विश्वसनीय सेवा" },
                 ].map((f) => (
                   <li key={f.text}>
-                    <span className="feature-icon" style={{ background: f.bg, color: f.color }}>{f.icon}</span>
+                    <span className="feature-icon" aria-hidden="true" style={{ background: f.bg, color: f.color }}>{f.icon}</span>
                     {f.text}
                   </li>
                 ))}
@@ -329,9 +330,9 @@ export default function Home() {
             <ul className="quick-list">
               {QUICK_QUERIES.map((q) => (
                 <li key={q}>
-                  <button className="quick-item" onClick={() => handleQuick(q)}>
+                  <button type="button" className="quick-item" onClick={() => handleQuick(q)}>
                     <span>{q}</span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
                 </li>
               ))}
@@ -349,7 +350,7 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="chat-messages">
+            <div className="chat-messages" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Chat conversation">
               {messages.length === 0 && (
                 <div className="msg-bubble msg-user">
                   PAN card ke liye kya documents lagenge?
@@ -376,11 +377,12 @@ export default function Home() {
                 type="text"
                 className="chat-input"
                 placeholder="Type your question in Hindi or English..."
+                aria-label="Ask the CSC assistant a question"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              <button type="submit" className="chat-send-btn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <button type="submit" className="chat-send-btn" aria-label="Send question">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false">
                   <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
@@ -414,9 +416,9 @@ export default function Home() {
         </section>
 
         {/* ORIGINAL GOOGLE REVIEWS + STATS */}
-        <section className="reviews-stats">
+        <section className="reviews-stats" aria-labelledby="google-reviews-heading">
           <div>
-            <div className="reviews-heading"><span>💬</span> Google Reviews</div>
+            <h2 id="google-reviews-heading" className="reviews-heading"><span aria-hidden="true">💬</span> Google Reviews</h2>
             <p style={{ color: "var(--muted)", margin: "0 0 1rem", lineHeight: 1.6 }}>
               {googleReviews?.rating ? <>Google rating: <strong>{googleReviews.rating.toFixed(1)} / 5</strong> · {googleReviews.totalRatings ?? 0} ratings. Reviews are shown by relevance as provided by Google.</> : "Customer reviews fetched live from Google Maps."}
             </p>
@@ -451,6 +453,7 @@ export default function Home() {
           <p><strong>Phone:</strong> +91-8937887070 · <strong>Email:</strong> support@cscskb.online</p>
         </div>
       </section>
+      </main>
 
       {/* FOOTER */}
       <footer id="footer">
