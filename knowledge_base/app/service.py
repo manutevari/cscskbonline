@@ -194,3 +194,58 @@ def retrieve(request: QueryRequest) -> QueryResponse:
     return QueryResponse(answer=answer, evidence_status="approved_sources_retrieved",
                          citations=citations, insufficient_evidence=False,
                          retrieved_at=datetime.now(timezone.utc))
+
+def retry_vector_sync(limit: int = 50) -> dict:
+    """Retry pending/failed Pinecone chunk upserts from Supabase's source-of-truth rows."""
+    db, _ = clients()
+    index = pinecone_index()
+    if index is None:
+        raise RuntimeError("Pinecone is not configured")
+    settings = get_settings()
+    ledger = (db.table("knowledge_vector_sync")
+              .select("document_id,chunk_index,vector_id,namespace,attempts")
+              .in_("sync_status", ["pending", "failed"])
+              .order("updated_at")
+              .limit(limit).execute().data or [])
+    succeeded = 0
+    failed = 0
+    for entry in ledger:
+        doc_id = entry["document_id"]
+        chunk_index = int(entry["chunk_index"])
+        now = datetime.now(timezone.utc).isoformat()
+        try:
+            doc = (db.table("knowledge_documents").select("*").eq("id", doc_id)
+                   .maybe_single().execute().data)
+            chunk = (db.table("knowledge_chunks").select("content,embedding,metadata,chunk_index")
+                     .eq("document_id", doc_id).eq("chunk_index", chunk_index)
+                     .maybe_single().execute().data)
+            if not doc or not chunk:
+                raise ValueError("Source document/chunk is missing in Supabase")
+            chunk_meta = chunk.get("metadata") or {}
+            vector_meta = {
+                "document_id": doc_id, "chunk_index": chunk_index, "content": chunk["content"],
+                "status": doc.get("status", KnowledgeStatus.PENDING_REVIEW.value),
+                "category": doc.get("category", chunk_meta.get("category", "general")),
+                "language": doc.get("language", chunk_meta.get("language", "unknown")),
+                "title": doc.get("title", "Untitled"),
+                "source_name": doc.get("source_name", "Unknown source"),
+                "source_url": str(doc.get("source_url") or ""),
+                "issuing_authority": doc.get("issuing_authority") or "",
+                "published_on": doc.get("published_on") or "",
+                "effective_until": doc.get("effective_until") or "",
+            }
+            index.upsert(vectors=[{
+                "id": entry["vector_id"], "values": chunk["embedding"], "metadata": vector_meta,
+            }], namespace=entry.get("namespace") or settings.pinecone_namespace)
+            db.table("knowledge_vector_sync").update({
+                "sync_status": "synced", "attempts": int(entry.get("attempts") or 0) + 1,
+                "last_error": None, "synced_at": now, "updated_at": now,
+            }).eq("document_id", doc_id).eq("chunk_index", chunk_index).execute()
+            succeeded += 1
+        except Exception as exc:
+            db.table("knowledge_vector_sync").update({
+                "sync_status": "failed", "attempts": int(entry.get("attempts") or 0) + 1,
+                "last_error": str(exc)[:1000], "updated_at": now,
+            }).eq("document_id", doc_id).eq("chunk_index", chunk_index).execute()
+            failed += 1
+    return {"processed": len(ledger), "succeeded": succeeded, "failed": failed}
