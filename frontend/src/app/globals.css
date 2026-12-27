@@ -1879,3 +1879,30 @@ footer {
     font-size: .75rem;
   }
 }
+
+
+/* Mobile layout recovery + high-contrast notice text. */
+.updates-bar-live.updates-bar-notice,
+.updates-bar-live.updates-bar-notice[style] { color: #664d03 !important; }
+.updates-bar-live.updates-bar-notice .updates-label,
+.updates-bar-live.updates-bar-notice .update-item,
+.updates-bar-live.updates-bar-notice .update-item[style] { color: #664d03 !important; }
+.updates-bar-live.updates-bar-notice .updates-track { animation: none !important; }
+@media (max-width: 800px) {
+  html, body { width: 100%; max-width: 100%; overflow-x: clip; }
+  .navbar { width: 100%; max-width: 100%; padding: .55rem .65rem; gap: .35rem; flex-wrap: wrap; }
+  .navbar-logo { min-width: 0; }
+  .logo-csc { font-size: 1.65rem; }
+  .logo-tagline { max-width: 78px; font-size: .58rem; }
+  .navbar-links { width: 100%; min-width: 0; flex: 1 1 100%; display: flex; justify-content: space-around; flex-wrap: wrap; gap: .2rem; }
+  .nav-link { min-width: 0; padding: .35rem .4rem; font-size: .68rem; flex: 1 1 auto; }
+  .navbar-music { margin-left: auto; max-width: 100%; }
+  .updates-bar { min-width: 0; max-width: 100%; }
+  .updates-bar-live.updates-bar-notice { background: #fff3cd !important; color: #664d03 !important; display: grid; grid-template-columns: minmax(0,1fr); gap: .4rem; padding: .75rem .8rem; margin: .65rem; border-radius: 12px; }
+  .updates-bar-live.updates-bar-notice .updates-label { white-space: normal; font-size: .8rem; color: #664d03 !important; }
+  .updates-bar-live.updates-bar-notice .updates-track { display: block; width: 100%; min-width: 0; max-width: 100%; white-space: normal; overflow: visible; }
+  .updates-bar-live.updates-bar-notice .update-item { display: block; white-space: normal; overflow-wrap: anywhere; font-size: .88rem; line-height: 1.6; color: #664d03 !important; }
+  .hero-section { grid-template-columns: minmax(0,1fr) !important; width: 100%; min-width: 0; }
+  .hero-section > * { min-width: 0; max-width: 100%; }
+  .container, main { width: 100%; max-width: 100%; min-width: 0; }
+}
