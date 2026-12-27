@@ -6,15 +6,9 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: [
-          "/api/",
-          "/admin/",
-          "/dashboard/",
-          "/marketing/",
-          "/privacy/data-deletion",
-          "/document-tools/",
-          "/jobs-preview/",
-        ],
+        // Keep crawlers able to read page-level noindex metadata. Restrict
+        // only API and administrative endpoints that are not public content.
+        disallow: ["/api/", "/admin/", "/dashboard/"],
       },
     ],
     sitemap: "https://www.cscskb.online/sitemap.xml",
