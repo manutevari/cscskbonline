@@ -3,7 +3,12 @@ import { ADMIN_SESSION_COOKIE, createAdminSession, authenticateMarketingActor } 
 import { timingSafeEqual } from "node:crypto";
 export const dynamic = "force-dynamic";
 function equal(a:string,b:string){const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);}
-export async function GET(req:NextRequest){\n const actor=authenticateMarketingActor(req);\n if(!actor)return NextResponse.json({authenticated:false},{status:401});\n return NextResponse.json({authenticated:true,actor});\n}\nexport async function POST(req:NextRequest){
+export async function GET(req:NextRequest){
+ const actor=authenticateMarketingActor(req);
+ if(!actor)return NextResponse.json({authenticated:false},{status:401});
+ return NextResponse.json({authenticated:true,actor});
+}
+export async function POST(req:NextRequest){
  try{
   const body=await req.json();
   const adminId=typeof body.adminId==="string"?body.adminId:"";
