@@ -210,7 +210,7 @@ export default function Home() {
             {isPlaying ? "⏸" : "▶️"}
           </button>
         </div>
-        <button type="button" onClick={() => { setAdminLoginError(""); setAdminLoginOpen(true); }} aria-label="Admin login" title="Admin login" style={{position:"fixed",top:8,right:12,zIndex:1200,flexShrink:0,width:44,height:44,borderRadius:"50%",border:"2px solid #ff9a22",background:"#102344",color:"white",fontSize:21,cursor:"pointer",display:"grid",placeItems:"center",boxShadow:"0 3px 12px rgba(0,0,0,.35)"}}>🔐</button>
+        <button type="button" onClick={() => { setAdminLoginError(""); setAdminLoginOpen(true); }} aria-label="Admin login" title="Admin login" style={{position:"absolute",top:"50%",right:10,transform:"translateY(-50%)",zIndex:1200,flexShrink:0,width:42,height:42,borderRadius:"50%",border:"2px solid #ff9a22",background:"#102344",color:"white",fontSize:20,cursor:"pointer",display:"grid",placeItems:"center",boxShadow:"0 3px 12px rgba(0,0,0,.35)"}}>🔐</button>
       </nav>
       {adminLoginOpen && <div role="presentation" onClick={(e) => { if(e.target===e.currentTarget)setAdminLoginOpen(false); }} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(3,10,25,.78)",backdropFilter:"blur(5px)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
         <section role="dialog" aria-modal="true" aria-labelledby="cscskb-admin-login-title" style={{width:"100%",maxWidth:420,background:"#102344",color:"#f7faff",border:"1px solid rgba(255,255,255,.18)",borderRadius:18,padding:24,boxShadow:"0 20px 70px rgba(0,0,0,.45)"}}>
