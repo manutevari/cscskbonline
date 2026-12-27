@@ -42,6 +42,25 @@ function getDateEntry(dates: any, aliases: string[]) {
   }
   return undefined;
 }
+function classifyRailwayRecord(row: any): string {
+  let decodedPath = "";
+  try { decodedPath = decodeURIComponent(new URL(row.source_url).pathname).toLowerCase(); } catch { decodedPath = String(row.source_url || "").toLowerCase(); }
+  const notice = (decodedPath + " " + String(row.title || "").toLowerCase()).replace(/\\+/g, " ");
+  if (/\\b(?:03[-/]je|rrb[-_/ ]?je|junior engineer)\\b/.test(notice)) return "RRB JE";
+  if (/\\b(?:01[-/]alp|rrb[-_/ ]?alp|assistant loco pilot)\\b/.test(notice)) return "RRB ALP";
+  if (/\\b(?:ntpc|non[- ]technical popular categories)\\b/.test(notice)) return "RRB NTPC";
+  return "";
+}
+function validDateForField(field: typeof DATE_FIELDS[number], value: string): boolean {
+  if (!validIsoDate(value)) return false;
+  const date = new Date(value + "T00:00:00.000Z");
+  const now = new Date();
+  const year = date.getUTCFullYear();
+  if (year < 2000 || year > now.getUTCFullYear() + 5) return false;
+  if (field === "result" && value > now.toISOString().slice(0, 10)) return false;
+  if (field === "last" && value < "2000-01-01") return false;
+  return true;
+}
 function mapSupervisorDocument(row: any) {
   if (!row || typeof row.organization !== "string" || !row.organization.trim() || !isOfficialUrl(row.source_url)) return null;
   if (!["verified", "pending_review"].includes(row.verification_status)) return null;
@@ -52,12 +71,12 @@ function mapSupervisorDocument(row: any) {
   for (const field of DATE_FIELDS) {
     const entry = getDateEntry(dates, DATE_ALIASES[field]);
     const date = typeof entry === "string" ? entry : entry && typeof entry === "object" ? entry.date : undefined;
-    if (validIsoDate(date) && (typeof entry === "string" || entry.status === "verified" || entry.status === "confirmed" || row.verification_status === "verified")) {
+    if (typeof date === "string" && validDateForField(field, date) && (typeof entry === "string" || entry.status === "verified" || entry.status === "confirmed" || row.verification_status === "verified")) {
       fields[field] = date;
       dateStatuses[field] = row.verification_status === "verified" ? "verified" : "unverified";
       continue;
     }
-    if (entry && typeof entry === "object" && validIsoDate(entry.date) && entry.status === "expected"
+    if (entry && typeof entry === "object" && typeof entry.date === "string" && validDateForField(field, entry.date) && entry.status === "expected"
       && typeof entry.rationale === "string" && entry.rationale.trim()
       && isOfficialUrl(entry.source_url || row.source_url)) {
       fields[field] = "Expected (Tentative): " + entry.date;
@@ -65,10 +84,15 @@ function mapSupervisorDocument(row: any) {
     }
   }
 
+  // Guard against cross-field date assignment: a result date preceding an application deadline is usually evidence of mismatched notice/cycle data. Keep the supported field and suppress the suspect one for review.
+  if (fields.last && fields.result && fields.result < fields.last) {
+    delete fields.result;
+    delete dateStatuses.result;
+  }
   const categoryMap: Record<string, string> = { "Uttar Pradesh State": "UP", "Uttar Pradesh": "UP" };
   return {
     id: row.id,
-    exam: row.organization.trim(),
+    exam: classifyRailwayRecord(row) || row.organization.trim(),
     noticeTitle: row.title || "",
     cat: categoryMap[row.category] || row.category || "Recruitment",
     age: "—",
