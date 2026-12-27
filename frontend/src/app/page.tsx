@@ -1,5 +1,6 @@
 "use client";
 
+import MarketingDashboard from "./marketing/page";
 import React, { useState, useEffect, useRef } from "react";
 
 const UPDATES = [];
@@ -66,6 +67,12 @@ function getServiceAnswer(q: string): string {
 
 export default function Home() {
   const [query, setQuery] = useState("");
+  const [adminDashboardOpen, setAdminDashboardOpen] = useState(false);
+  const [adminLoginOpen, setAdminLoginOpen] = useState(false);
+  const [adminId, setAdminId] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [adminLoginBusy, setAdminLoginBusy] = useState(false);
+  const [adminLoginError, setAdminLoginError] = useState("");
   const [messages, setMessages] = useState<{ type: "user" | "bot"; text: string }[]>([]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [schemeUpdates, setSchemeUpdates] = useState<Array<{ title: string; url?: string; date?: string }>>([]);
@@ -131,6 +138,8 @@ export default function Home() {
     audio.currentTime = 0;
     setIsPlaying(false);
   }, []);
+
+  if (adminDashboardOpen) return <MarketingDashboard />;
 
   const toggleMusic = () => {
     if (!audioRef.current) return;
@@ -201,7 +210,20 @@ export default function Home() {
             {isPlaying ? "⏸" : "▶️"}
           </button>
         </div>
+        <button type="button" onClick={() => { setAdminLoginError(""); setAdminLoginOpen(true); }} aria-label="Admin login" title="Admin login" style={{marginLeft:12,flexShrink:0,width:44,height:44,borderRadius:"50%",border:"1px solid rgba(255,255,255,.25)",background:"rgba(255,255,255,.1)",color:"white",fontSize:21,cursor:"pointer",display:"grid",placeItems:"center"}}>🔐</button>
       </nav>
+      {adminLoginOpen && <div role="presentation" onClick={(e) => { if(e.target===e.currentTarget)setAdminLoginOpen(false); }} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(3,10,25,.78)",backdropFilter:"blur(5px)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+        <section role="dialog" aria-modal="true" aria-labelledby="cscskb-admin-login-title" style={{width:"100%",maxWidth:420,background:"#102344",color:"#f7faff",border:"1px solid rgba(255,255,255,.18)",borderRadius:18,padding:24,boxShadow:"0 20px 70px rgba(0,0,0,.45)"}}>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12}}><h2 id="cscskb-admin-login-title" style={{margin:"0 0 8px"}}>Admin Login</h2><button type="button" onClick={()=>setAdminLoginOpen(false)} aria-label="Close admin login" style={{background:"transparent",border:0,color:"white",fontSize:26,cursor:"pointer"}}>×</button></div>
+          <p style={{color:"#b6c8e0",marginTop:4}}>Sign in with the administrator credentials.</p>
+          <form onSubmit={async(e)=>{e.preventDefault();setAdminLoginBusy(true);setAdminLoginError("");try{const response=await fetch("/api/marketing/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({adminId,password:adminPassword})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Login failed");setAdminPassword("");setAdminLoginOpen(false);setAdminDashboardOpen(true);}catch(error){setAdminLoginError(error instanceof Error?error.message:"Unable to sign in");}finally{setAdminLoginBusy(false);}}}>
+            <label htmlFor="home-admin-id" style={{display:"block",fontWeight:700,fontSize:13,marginBottom:6}}>Admin username</label><input id="home-admin-id" autoComplete="username" value={adminId} onChange={e=>setAdminId(e.target.value)} required style={{width:"100%",boxSizing:"border-box",padding:12,borderRadius:10,border:"1px solid rgba(255,255,255,.2)",background:"#071a35",color:"white",marginBottom:12}}/>
+            <label htmlFor="home-admin-password" style={{display:"block",fontWeight:700,fontSize:13,marginBottom:6}}>Password</label><input id="home-admin-password" type="password" autoComplete="current-password" value={adminPassword} onChange={e=>setAdminPassword(e.target.value)} required style={{width:"100%",boxSizing:"border-box",padding:12,borderRadius:10,border:"1px solid rgba(255,255,255,.2)",background:"#071a35",color:"white"}}/>
+            {adminLoginError&&<p role="alert" style={{color:"#ffb1a8",fontSize:13}}>{adminLoginError}</p>}
+            <button type="submit" disabled={adminLoginBusy||!adminId||!adminPassword} style={{width:"100%",marginTop:16,padding:12,border:0,borderRadius:10,background:"#ff9a22",color:"#1a1208",fontWeight:800,cursor:"pointer"}}>{adminLoginBusy?"Signing in…":"Sign in"}</button>
+          </form>
+        </section>
+      </div>}
 
       {/* CSC CENTER CLOSURE NOTICE */}
       <div role="status" className="updates-bar updates-bar-live updates-bar-notice" style={{ background: "#fff3cd", color: "#664d03", border: "1px solid #ffecb5" }}>
