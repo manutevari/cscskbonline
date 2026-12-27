@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 const rowsAll = [];
 const rowsOld = [];
 const cats=["All Categories","SSC","Railway","Banking","Insurance","UP","Teaching","Defence","Entrance","School","Computer","Courts","Recruitment"];
-const PAGE_SIZE=100;
+const PAGE_SIZE=20;
 const blank="—";
 
 export default function JobsExamDashboard(){
