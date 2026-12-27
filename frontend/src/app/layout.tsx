@@ -18,7 +18,7 @@ const devanagari = Noto_Sans_Devanagari({
   display: "swap",
 });
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.cscskb.online"),
