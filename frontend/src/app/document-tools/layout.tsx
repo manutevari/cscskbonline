@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: "Free Passport Photo Sheet Maker & Browser PDF Editor | CSCSKB Online",
@@ -14,3 +15,7 @@ export const metadata: Metadata = {
     type: "website",
   },
 };
+
+export default function DocumentToolsLayout({ children }: { children: ReactNode }) {
+  return children;
+}
