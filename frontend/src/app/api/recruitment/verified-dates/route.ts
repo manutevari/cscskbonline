@@ -84,6 +84,11 @@ function mapSupervisorDocument(row: any) {
     }
   }
 
+  // Guard against cross-field date assignment: a result date preceding an application deadline is usually evidence of mismatched notice/cycle data. Keep the supported field and suppress the suspect one for review.
+  if (fields.last && fields.result && fields.result < fields.last) {
+    delete fields.result;
+    delete dateStatuses.result;
+  }
   const categoryMap: Record<string, string> = { "Uttar Pradesh State": "UP", "Uttar Pradesh": "UP" };
   return {
     id: row.id,
