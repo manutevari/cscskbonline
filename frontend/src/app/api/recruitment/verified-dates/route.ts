@@ -2,8 +2,17 @@ import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 const DATE_FIELDS = ["start", "last", "correction", "examDate", "admit", "result"] as const;
+const DATE_ALIASES: Record<(typeof DATE_FIELDS)[number], string[]> = {
+  start: ["start", "formStartDate", "form_start_date", "applicationStart", "application_start", "applicationStartDate"],
+  last: ["last", "lastDate", "applicationEnd", "application_end", "applicationEndDate", "last_date", "lastDateToApply"],
+  correction: ["correction", "correctionDate", "correction_date", "correctionWindow", "correction_window", "correctionStartDate"],
+  examDate: ["examDate", "exam_date", "dateOfExam"],
+  admit: ["admit", "admitCardDate", "admit_card_date", "hallTicketDate"],
+  result: ["result", "resultDate", "result_date"]
+};
 const OFFICIAL_DOMAINS = [
   "ssc.gov.in", "uppsc.up.nic.in", "uppsc.up.gov.in", "upsssc.gov.in",
   "uppbpb.gov.in", "rrbapply.gov.in", "rrbcdg.gov.in", "upessc.up.gov.in",
@@ -17,132 +26,105 @@ const OFFICIAL_DOMAINS = [
 function isOfficialUrl(value: unknown): value is string {
   if (typeof value !== "string") return false;
   try {
-    const parsed = new URL(value);
-    const host = parsed.hostname.toLowerCase();
-    return parsed.protocol === "https:" && OFFICIAL_DOMAINS.some(domain => host === domain || host.endsWith("." + domain));
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === "https:" && OFFICIAL_DOMAINS.some(domain => host === domain || host.endsWith("." + domain));
   } catch { return false; }
 }
-function validDate(value: unknown): value is string {
+function validIsoDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(value + "T00:00:00.000Z");
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  const parsed = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+function getDateEntry(dates: any, aliases: string[]) {
+  for (const alias of aliases) {
+    if (dates?.[alias] !== undefined && dates?.[alias] !== null && dates?.[alias] !== "") return dates[alias];
+  }
+  return undefined;
+}
+function mapSupervisorDocument(row: any) {
+  if (!row || typeof row.organization !== "string" || !row.organization.trim() || !isOfficialUrl(row.source_url)) return null;
+  if (!["verified", "pending_review"].includes(row.verification_status)) return null;
+
+  const dates = row.candidate_dates && typeof row.candidate_dates === "object" ? row.candidate_dates : {};
+  const fields: Record<string, string> = {};
+  const dateStatuses: Record<string, "verified" | "unverified"> = {};
+  for (const field of DATE_FIELDS) {
+    const entry = getDateEntry(dates, DATE_ALIASES[field]);
+    const date = typeof entry === "string" ? entry : entry && typeof entry === "object" ? entry.date : undefined;
+    if (validIsoDate(date) && (typeof entry === "string" || entry.status === "verified" || entry.status === "confirmed" || row.verification_status === "verified")) {
+      fields[field] = date;
+      dateStatuses[field] = row.verification_status === "verified" ? "verified" : "unverified";
+      continue;
+    }
+    if (entry && typeof entry === "object" && validIsoDate(entry.date) && entry.status === "expected"
+      && typeof entry.rationale === "string" && entry.rationale.trim()
+      && isOfficialUrl(entry.source_url || row.source_url)) {
+      fields[field] = "Expected (Tentative): " + entry.date;
+      dateStatuses[field] = "unverified";
+    }
+  }
+
+  const categoryMap: Record<string, string> = { "Uttar Pradesh State": "UP", "Uttar Pradesh": "UP" };
+  return {
+    id: row.id,
+    exam: row.organization.trim(),
+    noticeTitle: row.title || "",
+    cat: categoryMap[row.category] || row.category || "Recruitment",
+    age: "—",
+    fee: "—",
+    qual: "—",
+    url: row.source_url,
+    fields,
+    dateStatuses,
+    verificationStatus: row.verification_status === "verified" ? "verified" : "unverified",
+    sourceUrl: row.source_url,
+    sourceStatus: row.verification_status,
+    publishedAt: row.published_at || null,
+    lastSeenAt: row.last_seen_at || null,
+    engineKey: row.engine_key || ""
+  };
 }
 
-async function readDatabaseRecords() {
+async function readSupervisorRecords() {
   const base = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!base || !key) return null;
+  if (!base || !key) throw new Error("Supervisor persistence source is unavailable: Supabase server credentials are not configured.");
+
   const url = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_documents");
-  url.searchParams.set("select", "organization,candidate_dates,source_url,verification_status");
+  url.searchParams.set("select", "id,organization,title,engine_key,category,source_url,candidate_dates,verification_status,published_at,last_seen_at");
   url.searchParams.set("verification_status", "in.(verified,pending_review)");
-  url.searchParams.set("order", "verified_at.desc,organization.asc");
+  url.searchParams.set("order", "last_seen_at.desc,organization.asc");
+
   const batchSize = 500;
   const rows: any[] = [];
-  // Fetch in ranges so the API is not limited to one 500-record response.
-  // Continue until PostgreSQL returns a short batch (or an empty batch).
   for (let offset = 0; ; offset += batchSize) {
     const response = await fetch(url, {
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-        Range: `${offset}-${offset + batchSize - 1}`,
-        "Range-Unit": "items"
-      },
-      cache: "no-store", signal: AbortSignal.timeout(15000)
+      headers: { apikey: key, Authorization: "Bearer " + key, Range: `${offset}-${offset + batchSize - 1}`, "Range-Unit": "items" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000)
     });
-    if (!response.ok) throw new Error("Verified recruitment records could not be loaded from PostgreSQL.");
+    if (!response.ok) throw new Error("Supervisor persistence source query failed (HTTP " + response.status + ").");
     const batch = await response.json();
-    if (!Array.isArray(batch) || batch.length === 0) break;
+    if (!Array.isArray(batch)) throw new Error("Supervisor persistence source returned an invalid payload.");
     rows.push(...batch);
     if (batch.length < batchSize) break;
   }
-  return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
-    if (typeof row.organization !== "string" || !isOfficialUrl(row.source_url)) return [];
-    const isVerified = row.verification_status === "verified";
-    const fields: Record<string, string> = {};
-    const dateStatuses: Record<string, "verified" | "unverified"> = {};
-    const dateAliases: Record<(typeof DATE_FIELDS)[number], string[]> = {
-      start: ["start", "formStartDate", "form_start_date", "applicationStart", "application_start", "application_start_date"],
-      last: ["last", "lastDate", "applicationEnd", "application_end", "applicationEndDate", "last_date", "lastDateToApply"],
-      correction: ["correction", "correctionDate", "correction_date", "correctionWindow", "correction_window", "correctionStartDate"],
-      examDate: ["examDate", "exam_date", "dateOfExam"],
-      admit: ["admit", "admitCardDate", "admit_card_date", "hallTicketDate"],
-      result: ["result", "resultDate", "result_date"]
-    };
-    for (const field of DATE_FIELDS) {
-      const dates = row.candidate_dates && typeof row.candidate_dates === "object" ? row.candidate_dates : {};
-      const alias = dateAliases[field].find(name => dates[name] !== undefined && dates[name] !== null && dates[name] !== "");
-      const entry = alias ? dates[alias] : undefined;
-      const entryDate = typeof entry === "string" ? entry : entry && typeof entry === "object" ? entry.date : undefined;
-      // Support canonical and legacy aliases, including structured date records.
-      // The recruitment row itself must still have a verified/pending-review status
-      // and an allowlisted official source URL.
-      if (validDate(entryDate) && (typeof entry === "string" || entry.status === "verified" || entry.status === "confirmed" || isVerified)) {
-        fields[field] = entryDate;
-        dateStatuses[field] = isVerified ? "verified" : "unverified";
-        continue;
-      }
-      // Tentative estimates require a rationale and an official source, and remain
-      // visibly unverified in the public register.
-      if (entry && typeof entry === "object" && validDate(entry.date)
-          && entry.status === "expected"
-          && typeof entry.rationale === "string" && entry.rationale.trim()
-          && isOfficialUrl(entry.source_url || row.source_url)) {
-        fields[field] = "Expected (Tentative): " + entry.date;
-        dateStatuses[field] = "unverified";
-      }
-    }
-    return Object.keys(fields).length ? [{ exam: row.organization, fields, dateStatuses, verificationStatus: isVerified ? "verified" : "unverified", sourceUrl: row.source_url }] : [];
-  });
+  return rows.map(mapSupervisorDocument).filter(Boolean);
 }
 
 export async function GET() {
   try {
-    const databaseRecords = await readDatabaseRecords();
-    if (databaseRecords !== null) {
-      return NextResponse.json(
-        { updatedAt: new Date().toISOString(), records: databaseRecords, status: "postgres_verified_feed" },
-        { headers: { "Cache-Control": "no-store, max-age=0" } }
-      );
-    }
-    // Backward-compatible, manually curated fallback. It is not an automatic notification feed.
-    const raw = process.env.VERIFIED_RECRUITMENT_DATES_JSON;
-    if (!raw) return NextResponse.json(
-      { updatedAt: new Date().toISOString(), records: [], status: "database_not_configured" },
+    const records = await readSupervisorRecords();
+    return NextResponse.json(
+      { updatedAt: new Date().toISOString(), records, count: records.length, status: "supervisor_persistence_direct", source: "langgraph_supervisor_persisted_records" },
       { headers: { "Cache-Control": "no-store, max-age=0" } }
     );
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) throw new Error("Feed must be a JSON array.");
-    const records = parsed.flatMap((candidate: any) => {
-      if (!candidate || typeof candidate.exam !== "string" || !candidate.exam.trim()) return [];
-      const fields: Record<string, string> = {};
-      const dateStatuses: Record<string, "verified" | "unverified"> = {};
-      for (const field of DATE_FIELDS) {
-        const entry = candidate.fields?.[field];
-        const evidence = candidate.evidence?.[field];
-        if (validDate(entry) && evidence?.verified === true && isOfficialUrl(evidence?.url)) {
-          fields[field] = entry;
-          dateStatuses[field] = "verified";
-          continue;
-        }
-        const expected = candidate.expected?.[field];
-        if (expected && validDate(expected.date)
-            && typeof expected.rationale === "string" && expected.rationale.trim()
-            && isOfficialUrl(expected.url)) {
-          fields[field] = "Expected (Tentative): " + expected.date;
-          dateStatuses[field] = "unverified";
-        }
-      }
-      return Object.keys(fields).length ? [{ exam: candidate.exam.trim(), fields, dateStatuses, verificationStatus: "verified" }] : [];
-    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown direct supervisor source error.";
     return NextResponse.json(
-      { updatedAt: new Date().toISOString(), records, status: "manual_verified_fallback" },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
-    );
-  } catch {
-    return NextResponse.json(
-      { error: "Verified recruitment date feed is unavailable.", records: [] },
-      { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } }
+      { error: "Direct supervisor feed fetch failed: " + message, records: [], source: "langgraph_supervisor_persisted_records" },
+      { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }
 }
