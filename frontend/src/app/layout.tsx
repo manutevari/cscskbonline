@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Devanagari, Outfit } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -17,6 +17,8 @@ const devanagari = Noto_Sans_Devanagari({
   weight: ["400", "500", "600", "700", "800", "900"],
   display: "swap",
 });
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.cscskb.online"),
