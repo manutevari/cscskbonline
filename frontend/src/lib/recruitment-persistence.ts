@@ -77,7 +77,8 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
   for (const notice of notices) {
     try {
       const sourceDomain = new URL(notice.url).hostname.toLowerCase();
-      const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");\n      const railwayClassification = classifyRailwayNotice(notice.url, notice.title, fullText);\n      const resolvedEngineKey = railwayClassification?.engineKey || notice.engineKey;\n      const resolvedExamName = railwayClassification?.examName || notice.examName;
+      const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");
+      const railwayClassification = classifyRailwayNotice(notice.url, notice.title, fullText);\n      const resolvedEngineKey = railwayClassification?.engineKey || notice.engineKey;\n      const resolvedExamName = railwayClassification?.examName || notice.examName;
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
       const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number&limit=1", "GET");
