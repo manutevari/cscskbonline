@@ -1,5 +1,6 @@
 "use client";
 
+import MarketingDashboard from "./marketing/page";
 import React, { useState, useEffect, useRef } from "react";
 
 const UPDATES = [];
@@ -66,6 +67,7 @@ function getServiceAnswer(q: string): string {
 
 export default function Home() {
   const [query, setQuery] = useState("");
+  const [adminDashboardOpen, setAdminDashboardOpen] = useState(false);
   const [adminLoginOpen, setAdminLoginOpen] = useState(false);
   const [adminId, setAdminId] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
@@ -136,6 +138,8 @@ export default function Home() {
     audio.currentTime = 0;
     setIsPlaying(false);
   }, []);
+
+  if (adminDashboardOpen) return <MarketingDashboard />;
 
   const toggleMusic = () => {
     if (!audioRef.current) return;
@@ -212,7 +216,7 @@ export default function Home() {
         <section role="dialog" aria-modal="true" aria-labelledby="cscskb-admin-login-title" style={{width:"100%",maxWidth:420,background:"#102344",color:"#f7faff",border:"1px solid rgba(255,255,255,.18)",borderRadius:18,padding:24,boxShadow:"0 20px 70px rgba(0,0,0,.45)"}}>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12}}><h2 id="cscskb-admin-login-title" style={{margin:"0 0 8px"}}>Admin Login</h2><button type="button" onClick={()=>setAdminLoginOpen(false)} aria-label="Close admin login" style={{background:"transparent",border:0,color:"white",fontSize:26,cursor:"pointer"}}>×</button></div>
           <p style={{color:"#b6c8e0",marginTop:4}}>Sign in with the administrator credentials.</p>
-          <form onSubmit={async(e)=>{e.preventDefault();setAdminLoginBusy(true);setAdminLoginError("");try{const response=await fetch("/api/marketing/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({adminId,password:adminPassword})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Login failed");setAdminPassword("");setAdminLoginOpen(false);window.location.assign("/marketing");}catch(error){setAdminLoginError(error instanceof Error?error.message:"Unable to sign in");}finally{setAdminLoginBusy(false);}}}>
+          <form onSubmit={async(e)=>{e.preventDefault();setAdminLoginBusy(true);setAdminLoginError("");try{const response=await fetch("/api/marketing/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({adminId,password:adminPassword})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Login failed");setAdminPassword("");setAdminLoginOpen(false);setAdminDashboardOpen(true);}catch(error){setAdminLoginError(error instanceof Error?error.message:"Unable to sign in");}finally{setAdminLoginBusy(false);}}}>
             <label htmlFor="home-admin-id" style={{display:"block",fontWeight:700,fontSize:13,marginBottom:6}}>Admin username</label><input id="home-admin-id" autoComplete="username" value={adminId} onChange={e=>setAdminId(e.target.value)} required style={{width:"100%",boxSizing:"border-box",padding:12,borderRadius:10,border:"1px solid rgba(255,255,255,.2)",background:"#071a35",color:"white",marginBottom:12}}/>
             <label htmlFor="home-admin-password" style={{display:"block",fontWeight:700,fontSize:13,marginBottom:6}}>Password</label><input id="home-admin-password" type="password" autoComplete="current-password" value={adminPassword} onChange={e=>setAdminPassword(e.target.value)} required style={{width:"100%",boxSizing:"border-box",padding:12,borderRadius:10,border:"1px solid rgba(255,255,255,.2)",background:"#071a35",color:"white"}}/>
             {adminLoginError&&<p role="alert" style={{color:"#ffb1a8",fontSize:13}}>{adminLoginError}</p>}
