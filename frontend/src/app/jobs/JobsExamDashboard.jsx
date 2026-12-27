@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const rowsAll = [];
 const rowsOld = [];
@@ -12,22 +12,25 @@ export default function JobsExamDashboard(){
  const currentFilter=sectionFilters[section]||{category:"All Categories",search:"",dateStatus:"all",sort:"recent"};
  const updateSectionFilter=(key,value)=>{setPage(1);setSectionFilters(previous=>({...previous,[section]:{...previous[section], [key]:value}}));};
  const [verifiedDates,setVerifiedDates]=useState([]);
+ const requestSequence=useRef(0);
  const [page,setPage]=useState(1);
  const [refreshing,setRefreshing]=useState(false),[lastRefresh,setLastRefresh]=useState(null),[refreshError,setRefreshError]=useState(""),[feedStatus,setFeedStatus]=useState("loading");
  const loadVerifiedDates=async()=>{
+   const requestId=++requestSequence.current;
    setRefreshing(true);
    try{
      const response=await fetch("/api/recruitment/verified-dates",{cache:"no-store"});
      const payload=await response.json();
      if(!response.ok) throw new Error(payload.error||"Direct supervisor feed fetch failed (HTTP "+response.status+").");
      if(!Array.isArray(payload.records)) throw new Error("Invalid response");
+     if(requestId!==requestSequence.current)return;
      setFeedStatus(typeof payload.status==="string"?payload.status:"unknown");
      const next=payload.records.filter(record=>record&&typeof record.exam==="string"&&record.fields&&typeof record.fields==="object").map(record=>({...record.fields,id:record.id,exam:record.exam,cat:record.cat||"Recruitment",age:record.age||"—",fee:record.fee||"—",qual:record.qual||"—",url:record.url||record.sourceUrl||"",_dateStatuses:record.dateStatuses||{},_verificationStatus:record.verificationStatus||"unverified",_sourceUrl:record.url||record.sourceUrl||"",_sourceStatus:record.sourceStatus||"pending_review",_noticeTitle:record.noticeTitle||"",_publishedAt:record.publishedAt||null,_lastSeenAt:record.lastSeenAt||null}));
      setVerifiedDates(next);
      setLastRefresh(new Date());
      setRefreshError("");
-   }catch(error){setVerifiedDates([]);setFeedStatus("error");setRefreshError(error instanceof Error?error.message:"Direct supervisor feed refresh failed.");}
-   finally{setRefreshing(false);}
+   }catch(error){if(requestId===requestSequence.current){setVerifiedDates([]);setFeedStatus("error");setRefreshError(error instanceof Error?error.message:"Direct supervisor feed refresh failed.");}}
+   finally{if(requestId===requestSequence.current)setRefreshing(false);}
  };
  useEffect(()=>{loadVerifiedDates();},[section,currentFilter.category,currentFilter.search,currentFilter.dateStatus,currentFilter.sort]);
  useEffect(()=>{
