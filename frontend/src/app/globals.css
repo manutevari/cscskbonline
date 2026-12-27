@@ -1906,3 +1906,36 @@ footer {
   .hero-section > * { min-width: 0; max-width: 100%; }
   .container, main { width: 100%; max-width: 100%; min-width: 0; }
 }
+
+
+/* Refined closure notice theme and finite scheme marquee. */
+.updates-bar-live.updates-bar-notice,
+.updates-bar-live.updates-bar-notice[style] {
+  background: linear-gradient(135deg, #17243a, #0b1730) !important;
+  border: 1px solid rgba(255, 174, 0, .55) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,.22);
+}
+.updates-bar-live.updates-bar-notice .updates-label,
+.updates-bar-live.updates-bar-notice .updates-label[style] {
+  color: #ffbd4a !important;
+  text-shadow: none;
+}
+.updates-bar-live.updates-bar-notice .update-item,
+.updates-bar-live.updates-bar-notice .update-item[style] {
+  color: #f8fafc !important;
+  font-weight: 600;
+}
+.updates-bar-live:not(.updates-bar-notice) .updates-track {
+  animation: ticker 38s linear 1 forwards !important;
+}
+@media (max-width: 640px) {
+  .updates-bar-live.updates-bar-notice,
+  .updates-bar-live.updates-bar-notice[style] {
+    background: linear-gradient(135deg, #17243a, #0b1730) !important;
+    border-color: rgba(255,174,0,.55) !important;
+  }
+  .updates-bar-live:not(.updates-bar-notice) .updates-track {
+    animation: none !important;
+  }
+}
