@@ -36,6 +36,15 @@ async function embeddings(input: string[]) {
   const data = await response.json();
   return (data.data || []).sort((a: any,b: any)=>a.index-b.index).map((x: any)=>x.embedding as number[]);
 }
+function classifyRailwayNotice(url: string, title: string, text: string): { engineKey: string; examName: string } | null {
+  let source = "";
+  try { source = decodeURIComponent(new URL(url).pathname).toLowerCase(); } catch { source = url.toLowerCase(); }
+  const pathTitle = source + " " + title.toLowerCase();
+  if (/\\b(?:03[-/]je|rrb[-_/ ]?je|junior engineer)\\b/.test(pathTitle)) return { engineKey: "rrb-je", examName: "RRB JE" };
+  if (/\\b(?:01[-/]alp|rrb[-_/ ]?alp|assistant loco pilot)\\b/.test(pathTitle)) return { engineKey: "rrb-alp", examName: "RRB ALP" };
+  if (/\\b(?:ntpc|non[- ]technical popular categories)\\b/.test(pathTitle + " " + text.slice(0, 5000).toLowerCase())) return { engineKey: "rrb-ntpc", examName: "RRB NTPC" };
+  return null;
+}
 function cleanDate(value: string | null | undefined): string | null {
   if (!value) return null;
   const text = value.trim();
@@ -68,7 +77,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
   for (const notice of notices) {
     try {
       const sourceDomain = new URL(notice.url).hostname.toLowerCase();
-      const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");
+      const fullText = notice.text || notice.chunks.map(c=>c.text).join("\n\n");\n      const railwayClassification = classifyRailwayNotice(notice.url, notice.title, fullText);\n      const resolvedEngineKey = railwayClassification?.engineKey || notice.engineKey;\n      const resolvedExamName = railwayClassification?.examName || notice.examName;
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
       const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number&limit=1", "GET");
@@ -84,7 +93,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const candidateDates = { ...(existing?.candidate_dates || {}), ...extractedCandidateDates };
       const categoryByEngine: Record<string,string> = {
         "ssc-cgl":"SSC","ssc-chsl":"SSC","ssc-mts":"SSC","ssc-gd":"SSC","ssc-cpo":"SSC","ssc-steno":"SSC",
-        "rrb-ntpc":"Railway","rrb-group-d":"Railway","rrb-alp-tech":"Railway",
+        "rrb-ntpc":"Railway","rrb-je":"Railway","rrb-alp":"Railway","rrb-group-d":"Railway","rrb-alp-tech":"Railway",
         "sbi-po-clerk":"Banking","ibps-po-clerk":"Banking","rbi-assistant-gradeb":"Banking","lic-aao":"Insurance",
         "uppsc-pcs":"Uttar Pradesh State","upsssc-pet":"Uttar Pradesh State","upsssc-lekhpal-ja":"Uttar Pradesh State","up-police":"Uttar Pradesh State",
         "ctet":"Teaching","uptet":"Teaching","super-tet-upessc-assistant-teacher":"Teaching","teacher-prt-tgt-pgt":"Teaching",
@@ -92,7 +101,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         "neet-jee-cuet":"Entrance","nvs-jnvst":"Entrance","school-boards":"School","ccc-cpct-rscit":"Computer","court-recruitment":"Courts"
       };
       const titleYear = notice.title.match(/\\b(20[0-3]\\d)\\b/);
-      const derivedCycleKey = titleYear ? `${notice.engineKey}-${titleYear[1]}` : null;
+      const derivedCycleKey = titleYear ? `${resolvedEngineKey}-${titleYear[1]}` : null;
       const documentRows = await rest(
         "recruitment_documents?on_conflict=source_url",
         "POST",
@@ -101,9 +110,9 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
           engine_key: notice.engineKey, organization: notice.examName,
           jurisdiction: notice.engineKey.includes("up") || notice.engineKey.includes("super-tet") ? "State" : "India",
           state: notice.engineKey.includes("up") || notice.engineKey.includes("super-tet") ? "Uttar Pradesh" : null,
-          category: existing?.category || categoryByEngine[notice.engineKey] || null,
+          category: existing?.category || categoryByEngine[resolvedEngineKey] || null,
           notice_number: existing?.notice_number || null, published_at: existing?.published_at || null,
-          exam_key: existing?.exam_key || notice.engineKey, cycle_key: existing?.cycle_key || derivedCycleKey,
+          exam_key: existing?.exam_key === "rrb-ntpc" && railwayClassification ? resolvedEngineKey : (existing?.exam_key || resolvedEngineKey), cycle_key: existing?.cycle_key?.startsWith("rrb-ntpc-") && railwayClassification ? existing.cycle_key.replace("rrb-ntpc-", resolvedEngineKey+"-") : (existing?.cycle_key || derivedCycleKey),
           candidate_dates: candidateDates, raw_text: fullText.slice(0, 60000),
           content_hash: contentHash, verification_status: nextVerificationStatus,
           last_seen_at: notice.retrievedAt, updated_at: new Date().toISOString(),
