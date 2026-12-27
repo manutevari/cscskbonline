@@ -38,7 +38,7 @@ export default function JobsExamDashboard(){
    return ()=>clearInterval(timer);
  },[]);
  const dateKeys=["start","last","correction","examDate","admit","result"];
- const parseDateValue=value=>{if(typeof value!=="string")return 0;const raw=value.replace(/^Expected (?:\\(Tentative\\): )?/,"").trim();const parsed=Date.parse(raw);return Number.isFinite(parsed)?parsed:0;};
+ const parseDateValue=value=>{if(typeof value!=="string")return 0;const raw=value.replace(/^Expected \(Tentative\): /,"").trim();const parsed=Date.parse(raw);return Number.isFinite(parsed)?parsed:0;};
  const latestDateOf=r=>Math.max(0,...dateKeys.map(k=>parseDateValue(r[k])),parseDateValue(r._publishedAt),parseDateValue(r.announcementDate),parseDateValue(r.noticeDate));
  const todayStart=new Date();todayStart.setHours(0,0,0,0);
  const base=section==="Old"?verifiedDates.filter(r=>latestDateOf(r)>0&&latestDateOf(r)<todayStart.getTime()):verifiedDates.filter(r=>latestDateOf(r)===0||latestDateOf(r)>=todayStart.getTime());
