@@ -45,10 +45,10 @@ function getDateEntry(dates: any, aliases: string[]) {
 function classifyRailwayRecord(row: any): string {
   let decodedPath = "";
   try { decodedPath = decodeURIComponent(new URL(row.source_url).pathname).toLowerCase(); } catch { decodedPath = String(row.source_url || "").toLowerCase(); }
-  const notice = (decodedPath + " " + String(row.title || "").toLowerCase()).replace(/\\+/g, " ");
-  if (/\\b(?:03[-/]je|rrb[-_/ ]?je|junior engineer)\\b/.test(notice)) return "RRB JE";
-  if (/\\b(?:01[-/]alp|rrb[-_/ ]?alp|assistant loco pilot)\\b/.test(notice)) return "RRB ALP";
-  if (/\\b(?:ntpc|non[- ]technical popular categories)\\b/.test(notice)) return "RRB NTPC";
+  const notice = (decodedPath + " " + String(row.title || "").toLowerCase()).replace(/\+/g, " ");
+  if (/\b(?:03[-/]je|rrb[-_/ ]?je|junior engineer)\b/.test(notice)) return "RRB JE";
+  if (/\b(?:01[-/]alp|rrb[-_/ ]?alp|assistant loco pilot)\b/.test(notice)) return "RRB ALP";
+  if (/\b(?:ntpc|non[- ]technical popular categories)\b/.test(notice)) return "RRB NTPC";
   return "";
 }
 function validDateForField(field: typeof DATE_FIELDS[number], value: string): boolean {
