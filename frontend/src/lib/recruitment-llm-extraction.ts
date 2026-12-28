@@ -49,8 +49,10 @@ export async function extractRecruitmentDatesWithHuggingFace(
   deterministicDates: Record<string,string|null>,
 ): Promise<Record<string,string|null>> {
   const apiKey = process.env.OPENROUTER_API_KEY;
-  const model = process.env.RECRUITMENT_LLM_MODEL;
-  if (!apiKey || !model || sourceText.trim().length < 80) return deterministicDates;
+  // Use a safe default model when the server-side OpenRouter key is configured.
+  // Explicit environment configuration still takes precedence.
+  const model = process.env.RECRUITMENT_LLM_MODEL || "openai/gpt-4.1-mini";
+  if (!apiKey || sourceText.trim().length < 80) return deterministicDates;
   try {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
