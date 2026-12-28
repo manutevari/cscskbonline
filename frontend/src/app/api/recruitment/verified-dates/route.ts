@@ -61,6 +61,20 @@ function validDateForField(field: typeof DATE_FIELDS[number], value: string): bo
   if (field === "last" && value < "2000-01-01") return false;
   return true;
 }
+function sourceField(text: unknown, labels: RegExp, maxLength = 220): string {
+  if (typeof text !== "string" || !text.trim()) return "—";
+  const normalized = text.replace(/\\s+/g, " ").replace(/\\u00a0/g, " ").trim();
+  const match = normalized.match(labels);
+  if (!match?.[1]) return "—";
+  return match[1].replace(/\\s+/g, " ").trim().slice(0, maxLength) || "—";
+}
+function extractSourceMetadata(rawText: unknown) {
+  return {
+    age: sourceField(rawText, /(?:age limit|age criteria|age requirement|आयु सीमा)\\s*[:—-]?\\s*([^.;]{4,220})/i),
+    fee: sourceField(rawText, /(?:application fee|exam fee|fee details|application fees|आवेदन शुल्क)\\s*[:—-]?\\s*([^.;]{4,220})/i),
+    qual: sourceField(rawText, /(?:educational qualification|qualification required|minimum qualification|eligibility criteria|शैक्षणिक योग्यता)\\s*[:—-]?\\s*([^.;]{4,220})/i),
+  };
+}
 function mapSupervisorDocument(row: any) {
   if (!row || typeof row.organization !== "string" || !row.organization.trim() || !isOfficialUrl(row.source_url)) return null;
   if (!["verified", "pending_review"].includes(row.verification_status)) return null;
@@ -95,9 +109,7 @@ function mapSupervisorDocument(row: any) {
     exam: classifyRailwayRecord(row) || row.organization.trim(),
     noticeTitle: row.title || "",
     cat: categoryMap[row.category] || row.category || "Recruitment",
-    age: "—",
-    fee: "—",
-    qual: "—",
+    ...extractSourceMetadata(row.raw_text),
     url: row.source_url,
     fields,
     dateStatuses,
@@ -116,7 +128,7 @@ async function readSupervisorRecords() {
   if (!base || !key) throw new Error("Supervisor persistence source is unavailable: Supabase server credentials are not configured.");
 
   const url = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_documents");
-  url.searchParams.set("select", "id,organization,title,engine_key,category,source_url,candidate_dates,verification_status,published_at,last_seen_at");
+  url.searchParams.set("select", "id,organization,title,engine_key,category,source_url,candidate_dates,verification_status,published_at,last_seen_at,raw_text");
   url.searchParams.set("verification_status", "in.(verified,pending_review)");
   url.searchParams.set("order", "last_seen_at.desc,organization.asc");
 
