@@ -86,14 +86,26 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number&limit=1", "GET");
       const existing = Array.isArray(existingRows) ? existingRows[0] : null;
       const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
-      const nextVerificationStatus = unchangedVerified ? "verified" : "pending_review";
+      const nextVerificationStatus = unchangedVerified && Object.values(existing?.candidate_dates || {}).every((v: any) => v && typeof v === "object" && v.status === "verified") ? "verified" : "pending_review";
       const extractedCandidateDates = Object.fromEntries([
         ["start", extracted.formStartDate], ["last", extracted.lastDate],
         ["correction", extracted.correctionDate], ["examDate", extracted.examDate],
         ["admit", extracted.admitCardDate], ["result", extracted.resultDate],
       ].map(([key, value]) => [key, cleanDate(value as string | null | undefined)]).filter(([, value]) => value !== null));
       // A scan with no date extraction must not erase dates already captured from a notice.
-      const candidateDates = { ...(existing?.candidate_dates || {}), ...extractedCandidateDates };
+      const priorCandidateDates = existing?.candidate_dates && typeof existing.candidate_dates === "object" ? existing.candidate_dates : {};
+      const candidateDates: Record<string, any> = { ...priorCandidateDates };
+      for (const [field, machineDate] of Object.entries(extractedCandidateDates)) {
+        const prior = candidateDates[field];
+        // Preserve field-level human verification across scans; machine extraction cannot overwrite it.
+        if (prior && typeof prior === "object" && prior.status === "verified" && typeof prior.date === "string") {
+          if (prior.date !== machineDate) {
+            candidateDates[field] = { ...prior, conflictDetected: true, machineCandidateDate: machineDate, reviewRequired: true };
+          }
+        } else {
+          candidateDates[field] = { date: machineDate, status: "pending_review", confidenceScore: 0, sourceUrl: notice.url, extractedAt: notice.retrievedAt };
+        }
+      }
       const categoryByEngine: Record<string,string> = {
         "ssc-cgl":"SSC","ssc-chsl":"SSC","ssc-mts":"SSC","ssc-gd":"SSC","ssc-cpo":"SSC","ssc-steno":"SSC",
         "rrb-ntpc":"Railway","rrb-je":"Railway","rrb-alp":"Railway","rrb-group-d":"Railway","rrb-alp-tech":"Railway",
