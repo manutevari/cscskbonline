@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { RECRUITMENT_ENGINES, type RecruitmentEngine } from "@/lib/recruitment-engines";
 import { chunkNotice, type NoticeChunk } from "@/lib/recruitment-rag";
 import { extractRecruitmentDatesWithHuggingFace } from "@/lib/recruitment-llm-extraction";
+import { extractTableDates, isNonNotice } from "@/lib/recruitment-notice-rules";
 
 export type NoticeEvidence = {
   engineKey: string; examName: string; title: string; url: string; domain: string;
@@ -44,9 +45,10 @@ function labeledDate(text: string, labels: string[]): string | null {
   return null;
 }
 function extractFields(text: string) {
+  const table = extractTableDates(text);
   return {
-    formStartDate: labeledDate(text, ["commencement of online registration of application","online registration starts","online application start(?:s|ing)?","application start date","application starts from","application will commence","apply online starts","registration starts","application dates","आवेदन प्रारम्भ","आवेदन प्रारंभ","आवेदन शुरू"]),
-    lastDate: labeledDate(text, ["closure of registration of application","last date for submission","last date to apply","closing date","last date of application","application deadline","अंतिम तिथि","आवेदन की अंतिम तिथि"]),
+    formStartDate: table.formStartDate || labeledDate(text, ["commencement of online registration of application","online registration starts","online application start(?:s|ing)?","application start date","application starts from","application will commence","apply online starts","registration starts","application dates","आवेदन प्रारम्भ","आवेदन प्रारंभ","आवेदन शुरू"]),
+    lastDate: table.lastDate || labeledDate(text, ["closure of registration of application","last date for submission","last date to apply","closing date","last date of application","application deadline","अंतिम तिथि","आवेदन की अंतिम तिथि"]),
     correctionDate: labeledDate(text, ["closure for editing application details","correction window","correction date","edit window","application correction"," संशोधन की तिथि","सुधार की अंतिम तिथि"]),
     examDate: labeledDate(text, ["date of online examination","date of examination","examination date","exam date","tentative date of exam","exam schedule","परीक्षा की तिथि","परीक्षा तिथि"]),
     admitCardDate: labeledDate(text, ["admit card date","admit card will be available","hall ticket","call letter download","प्रवेश पत्र"]),
@@ -163,7 +165,8 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
       }
     }
   }
-  const selected=discovered.slice(0,2);
+  // Filter before slicing so listing pages do not use up the two slots.
+  const selected=discovered.filter(item=>!isNonNotice(item.url,item.title)).slice(0,2);
   const now=new Date().toISOString();
   const notices:NoticeEvidence[]=[];
   for(const item of selected){
