@@ -58,9 +58,16 @@ begin
       source_url := new_field->>'sourceUrl';
       begin reviewed_at := (new_field->>'reviewedAt')::timestamptz;
       exception when others then reviewed_at := null; end;
-      if reviewed_by is null or reviewed_at is null or
-         not (new_field->>'date' ~ '^\\d{4}-\\d{2}-\\d{2}$') then
-        raise exception 'Verified date field % requires reviewedBy, valid reviewedAt and ISO date', field_key;
+      begin
+        if new_field->>'date' !~ '^\\d{4}-\\d{2}-\\d{2}$' then
+          date_value := null;
+        else
+          date_value := (new_field->>'date')::date;
+        end if;
+      exception when others then date_value := null; end;
+      if reviewed_by is null or reviewed_at is null or date_value is null or
+         to_char(date_value, 'YYYY-MM-DD') <> new_field->>'date' then
+        raise exception 'Verified date field % requires reviewedBy, valid reviewedAt and valid ISO calendar date', field_key;
       end if;
       if source_url is null or source_url !~ '^https://' then
         raise exception 'Verified date field % requires HTTPS official sourceUrl', field_key;
