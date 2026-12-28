@@ -34,6 +34,7 @@ declare
   reviewed_at timestamptz;
   source_url text;
   source_host text;
+  date_value date;
 begin
   if TG_OP = 'DELETE' then
     for field_key in select unnest(array['start','last','correction','examDate','admit','result']) loop
