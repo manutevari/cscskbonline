@@ -57,7 +57,7 @@ export async function GET() {
     }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 
-  const url = new URL(base.replace(/\\/$/, "") + "/rest/v1/recruitment_documents");
+  const url = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_documents");
   // Minimal probe: check endpoint/table availability using only a confirmed existing column.
   url.searchParams.set("select", "id");
   url.searchParams.set("limit", "1");
