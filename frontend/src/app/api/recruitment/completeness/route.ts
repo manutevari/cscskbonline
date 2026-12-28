@@ -41,7 +41,7 @@ export async function GET() {
 
   try {
     const url = new URL(base.replace(/\/$/, "") + "/rest/v1/recruitment_documents");
-    url.searchParams.set("select", "id,organization,title,source_url,verification_status,candidate_dates,age_eligibility,fee_structure,qualification,admit_card_url,result_url");
+    url.searchParams.set("select", "id,organization,title,source_url,verification_status,candidate_dates");
     url.searchParams.set("verification_status", "in.(verified,pending_review,discovery_lead,conflicting,archived)");
     url.searchParams.set("order", "last_seen_at.desc");
     const records: any[] = [];
