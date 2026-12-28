@@ -95,6 +95,10 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       // A scan with no date extraction must not erase dates already captured from a notice.
       const priorCandidateDates = existing?.candidate_dates && typeof existing.candidate_dates === "object" ? existing.candidate_dates : {};
       const candidateDates: Record<string, any> = { ...priorCandidateDates };
+      const rawSourceScore = Number(notice.sourceScore);
+      const sourceScorePercent = Number.isFinite(rawSourceScore) ? Math.max(0, Math.min(100, rawSourceScore <= 1 ? rawSourceScore * 100 : rawSourceScore)) : 50;
+      const signalBoost = Math.min(15, (notice.signals || []).length * 3);
+      const confidenceScore = Math.round(Math.min(100, sourceScorePercent * 0.85 + signalBoost));
       for (const [field, machineDate] of Object.entries(extractedCandidateDates)) {
         const prior = candidateDates[field];
         // Preserve field-level human verification across scans; machine extraction cannot overwrite it.
@@ -103,7 +107,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
             candidateDates[field] = { ...prior, conflictDetected: true, machineCandidateDate: machineDate, reviewRequired: true };
           }
         } else {
-          candidateDates[field] = { date: machineDate, status: "pending_review", confidenceScore: 0, sourceUrl: notice.url, extractedAt: notice.retrievedAt };
+          candidateDates[field] = { date: machineDate, status: "pending_review", confidenceScore, sourceUrl: notice.url, extractedAt: notice.retrievedAt };
         }
       }
       const categoryByEngine: Record<string,string> = {
