@@ -1,3 +1,4 @@
+import { runSupervisorRecoveryGraph } from "@/lib/recruitment-supervisor-graph";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -69,6 +70,7 @@ export async function GET() {
     }, { headers: { "Cache-Control": "no-store" } });
   }
 
+  const graphResult = await runSupervisorRecoveryGraph({ httpStatus: result.status, detail: result.body.slice(0, 1200) });
   const actionable = result.kind === "schema_or_query"
     ? "Inspect the PostgREST error detail and compare requested columns/filters with information_schema. Structural fixes require an approved migration or query edit."
     : result.kind === "permission"
@@ -79,7 +81,8 @@ export async function GET() {
   return NextResponse.json({
     healthy: false, agent: "recovery", state: result.kind === "transient" ? "retry_exhausted" : "needs_intervention",
     kind: result.kind, httpStatus: result.status, attempts: result.attempt,
-    errorDetail: result.body.slice(0, 1200), recommendedAction: actionable,
+    errorDetail: result.body.slice(0, 1200), recommendedAction: graphResult.recommendedAction || actionable,
+    langGraphDiagnosis: graphResult.diagnosis, retryPolicy: graphResult.retryPolicy, writesAllowed: graphResult.writesAllowed,
     checkedAt: new Date().toISOString(), writesPerformed: false,
   }, { status: 503, headers: { "Cache-Control": "no-store" } });
 }
