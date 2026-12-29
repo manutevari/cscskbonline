@@ -9,6 +9,66 @@ const EMBEDDING_MODEL = process.env.RECRUITMENT_EMBEDDING_MODEL || "text-embeddi
 function requireConfig() {
   if (!SUPABASE_URL || !SERVICE_KEY) throw new Error("Supabase server credentials are not configured.");
 }
+type Jurisdiction = { jurisdiction: "India" | "State" | "Union Territory"; state: string | null; state_code: string | null; jurisdiction_code: string };
+const STATE_CODES: Record<string, {name:string; code:string; type:"State"|"Union Territory"}> = {
+  "andhra pradesh": { name: "Andhra Pradesh", code: "AP", type: "State" },
+  "arunachal pradesh": { name: "Arunachal Pradesh", code: "AR", type: "State" },
+  "assam": { name: "Assam", code: "AS", type: "State" },
+  "bihar": { name: "Bihar", code: "BR", type: "State" },
+  "chhattisgarh": { name: "Chhattisgarh", code: "CG", type: "State" },
+  "goa": { name: "Goa", code: "GA", type: "State" },
+  "gujarat": { name: "Gujarat", code: "GJ", type: "State" },
+  "haryana": { name: "Haryana", code: "HR", type: "State" },
+  "himachal pradesh": { name: "Himachal Pradesh", code: "HP", type: "State" },
+  "jharkhand": { name: "Jharkhand", code: "JH", type: "State" },
+  "karnataka": { name: "Karnataka", code: "KA", type: "State" },
+  "kerala": { name: "Kerala", code: "KL", type: "State" },
+  "madhya pradesh": { name: "Madhya Pradesh", code: "MP", type: "State" },
+  "maharashtra": { name: "Maharashtra", code: "MH", type: "State" },
+  "manipur": { name: "Manipur", code: "MN", type: "State" },
+  "meghalaya": { name: "Meghalaya", code: "ML", type: "State" },
+  "mizoram": { name: "Mizoram", code: "MZ", type: "State" },
+  "nagaland": { name: "Nagaland", code: "NL", type: "State" },
+  "odisha": { name: "Odisha", code: "OD", type: "State" },
+  "punjab": { name: "Punjab", code: "PB", type: "State" },
+  "rajasthan": { name: "Rajasthan", code: "RJ", type: "State" },
+  "sikkim": { name: "Sikkim", code: "SK", type: "State" },
+  "tamil nadu": { name: "Tamil Nadu", code: "TN", type: "State" },
+  "telangana": { name: "Telangana", code: "TS", type: "State" },
+  "tripura": { name: "Tripura", code: "TR", type: "State" },
+  "uttar pradesh": { name: "Uttar Pradesh", code: "UP", type: "State" },
+  "uttarakhand": { name: "Uttarakhand", code: "UK", type: "State" },
+  "west bengal": { name: "West Bengal", code: "WB", type: "State" },
+  "andaman and nicobar islands": { name: "Andaman and Nicobar Islands", code: "AN", type: "Union Territory" },
+  "chandigarh": { name: "Chandigarh", code: "CH", type: "Union Territory" },
+  "dadra and nagar haveli and daman and diu": { name: "Dadra and Nagar Haveli and Daman and Diu", code: "DH", type: "Union Territory" },
+  "delhi": { name: "Delhi", code: "DL", type: "Union Territory" },
+  "jammu and kashmir": { name: "Jammu and Kashmir", code: "JK", type: "Union Territory" },
+  "ladakh": { name: "Ladakh", code: "LA", type: "Union Territory" },
+  "lakshadweep": { name: "Lakshadweep", code: "LD", type: "Union Territory" },
+  "puducherry": { name: "Puducherry", code: "PY", type: "Union Territory" },
+};
+function classifyJurisdiction(engineKey: string, title: string, text: string, existingState?: string | null): Jurisdiction {
+  const explicit = existingState || (title + " " + text.slice(0, 6000)).match(/\\b(?:state of|in|for)\\s+([A-Z][A-Za-z .&-]{2,40}?)(?: recruitment| government| state|$)/i)?.[1]?.trim() || null;
+  const norm = (explicit || "").toLowerCase().replace(/\\s+/g, " ").trim();
+  const found = STATE_CODES[norm];
+  if (found) return { jurisdiction: found.type, state: found.name, state_code: found.code, jurisdiction_code: found.code };
+  const upSignals = /\\b(?:upsssc|uppsc|uptet|super[- ]?tet|up police|uttar pradesh)\\b/i.test(engineKey + " " + title);
+  if (upSignals) return { jurisdiction: "State", state: "Uttar Pradesh", state_code: "UP", jurisdiction_code: "UP" };
+  return { jurisdiction: "India", state: null, state_code: null, jurisdiction_code: "IN" };
+}
+type FeeClassification = { fee_currency: "INR"; application_fee_min: number | null; application_fee_max: number | null; fee_classification: Record<string, unknown> };
+function extractFeeClassification(text: string): FeeClassification {
+  const currency = "INR" as const;
+  const fee_classification: Record<string, unknown> = { source: "notice_text", candidates: [], status: "unparsed", reservation_category_independent: true };
+  const candidates: Array<{category:string;amount:number}> = [];
+  const regex = /(?:₹|rs\\.?\\s*|inr\\s*)([\\d,]+(?:\\.\\d{1,2})?)\\s*(?:for|-)\\s*(general|ur|obc|sc|st|ews|pwd|female|women)/gi;
+  for (const match of text.matchAll(regex)) candidates.push({category:match[2].toUpperCase(),amount:Number(match[1].replace(/,/g,""))});
+  fee_classification.candidates = candidates;
+  if (candidates.length) fee_classification.status = "extracted_unverified";
+  const amounts = candidates.map(x=>x.amount).filter(Number.isFinite);
+  return { fee_currency: currency, application_fee_min: amounts.length ? Math.min(...amounts) : null, application_fee_max: amounts.length ? Math.max(...amounts) : null, fee_classification };
+}
 function sha(text: string) { return createHash("sha256").update(text).digest("hex"); }
 async function rest(path: string, method: string, body?: unknown, prefer = "return=representation") {
   requireConfig();
@@ -83,7 +143,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const resolvedExamName = railwayClassification?.examName || notice.examName;
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
-      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number&limit=1", "GET");
+      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number,state&limit=1", "GET");
       const existing = Array.isArray(existingRows) ? existingRows[0] : null;
       const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
       const nextVerificationStatus = unchangedVerified ? "verified" : "pending_review";
@@ -105,7 +165,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       };
       const titleYear = notice.title.match(/\\b(20[0-3]\\d)\\b/);
       const derivedCycleKey = titleYear ? `${resolvedEngineKey}-${titleYear[1]}` : null;
-      const documentRows = await rest(
+      const geo = classifyJurisdiction(resolvedEngineKey, notice.title, fullText, existing?.state || null);\n      const fee = extractFeeClassification(fullText);\n      const documentRows = await rest(
         "recruitment_documents?on_conflict=source_url",
         "POST",
         {
