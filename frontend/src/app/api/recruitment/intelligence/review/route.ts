@@ -75,27 +75,19 @@ export async function POST(request: NextRequest) {
       const value = candidateDates[name];
       return value && typeof value === "object" && value.status === "verified" && validDate(value.date);
     });
-    const evidenceUpdate = await fetch(`${root}/recruitment_evidence?document_id=eq.${encodeURIComponent(documentId)}&source_url=eq.${encodeURIComponent(record.source_url)}`, {
-      method: "PATCH", headers,
-      body: JSON.stringify({ evidence_status: "officially_confirmed", metadata: { reviewedBy: actor.id, reviewEvidenceUrl: evidenceUrl, reviewedAt: new Date().toISOString() } }),
+    const rpc = await fetch(`${root}/rpc/review_recruitment_dates_atomic`, {
+      method: "POST", headers,
+      body: JSON.stringify({
+        p_document_id: documentId, p_source_url: record.source_url,
+        p_candidate_dates: candidateDates,
+        p_verification_status: allFieldsVerified ? "verified" : "pending_review",
+        p_verified_at: allFieldsVerified ? reviewTimestamp : null,
+        p_verified_by: allFieldsVerified ? actor.id : null,
+        p_review_metadata: { reviewedBy: actor.id, reviewEvidenceUrl: evidenceUrl, reviewedAt: reviewTimestamp }
+      }),
       cache: "no-store"
     });
-    if (!evidenceUpdate.ok) throw new Error("Could not update the matching official evidence record.");
-    const evidenceRows = await evidenceUpdate.json();
-    if (!Array.isArray(evidenceRows) || evidenceRows.length === 0) throw new Error("No matching evidence record exists; the discovery record remains pending review.");
-    const update = await fetch(`${root}/recruitment_documents?id=eq.${encodeURIComponent(documentId)}`, {
-      method: "PATCH", headers,
-      body: JSON.stringify({ candidate_dates: candidateDates, verification_status: allFieldsVerified ? "verified" : "pending_review", verified_at: allFieldsVerified ? reviewTimestamp : null, verified_by: allFieldsVerified ? actor.id : null, updated_at: reviewTimestamp }),
-      cache: "no-store"
-    });
-    if (!update.ok) {
-      await fetch(`${root}/recruitment_evidence?document_id=eq.${encodeURIComponent(documentId)}&source_url=eq.${encodeURIComponent(record.source_url)}`, {
-        method: "PATCH", headers,
-        body: JSON.stringify({ evidence_status: "pending_review", metadata: { reviewRollbackAt: new Date().toISOString(), reviewRollbackReason: "document_update_failed" } }),
-        cache: "no-store"
-      });
-      throw new Error("Could not update the verified recruitment record; evidence was returned to pending review.");
-    }
+    if (!rpc.ok) throw new Error("Atomic review transaction failed (HTTP " + rpc.status + ").");
     return NextResponse.json({
       verified: true, exam: record.organization, fields, confidenceScores, recordFullyVerified: allFieldsVerified, evidenceUrl,
       message: allFieldsVerified ? "All date fields are human verified and eligible for the public Exam Register feed." : "Submitted date fields are human verified. Remaining date fields stay pending review."
