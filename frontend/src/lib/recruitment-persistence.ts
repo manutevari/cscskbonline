@@ -40,9 +40,9 @@ function classifyRailwayNotice(url: string, title: string, text: string): { engi
   let source = "";
   try { source = decodeURIComponent(new URL(url).pathname).toLowerCase(); } catch { source = url.toLowerCase(); }
   const pathTitle = source + " " + title.toLowerCase();
-  if (/\\b(?:03[-/]je|rrb[-_/ ]?je|junior engineer)\\b/.test(pathTitle)) return { engineKey: "rrb-je", examName: "RRB JE" };
-  if (/\\b(?:01[-/]alp|rrb[-_/ ]?alp|assistant loco pilot)\\b/.test(pathTitle)) return { engineKey: "rrb-alp", examName: "RRB ALP" };
-  if (/\\b(?:ntpc|non[- ]technical popular categories)\\b/.test(pathTitle + " " + text.slice(0, 5000).toLowerCase())) return { engineKey: "rrb-ntpc", examName: "RRB NTPC" };
+  if (/\b(?:03[-/]je|rrb[-_/ ]?je|junior engineer)\b/.test(pathTitle)) return { engineKey: "rrb-je", examName: "RRB JE" };
+  if (/\b(?:01[-/]alp|rrb[-_/ ]?alp|assistant loco pilot)\b/.test(pathTitle)) return { engineKey: "rrb-alp", examName: "RRB ALP" };
+  if (/\b(?:ntpc|non[- ]technical popular categories)\b/.test(pathTitle + " " + text.slice(0, 5000).toLowerCase())) return { engineKey: "rrb-ntpc", examName: "RRB NTPC" };
   return null;
 }
 function cleanDate(value: string | null | undefined): string | null {
@@ -119,7 +119,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         "army-agniveer-tes":"Defence","navy-agniveer":"Defence","airforce-agniveer":"Defence","nda-cds":"Defence",
         "neet-jee-cuet":"Entrance","nvs-jnvst":"Entrance","school-boards":"School","ccc-cpct-rscit":"Computer","court-recruitment":"Courts"
       };
-      const titleYear = notice.title.match(/\\b(20[0-3]\\d)\\b/);
+      const titleYear = notice.title.match(/\b(20[0-3]\d)\b/);
       const derivedCycleKey = titleYear ? `${resolvedEngineKey}-${titleYear[1]}` : null;
       const documentRows = await rest(
         "recruitment_documents?on_conflict=source_url",
