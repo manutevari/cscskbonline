@@ -49,11 +49,11 @@ const STATE_CODES: Record<string, {name:string; code:string; type:"State"|"Union
   "puducherry": { name: "Puducherry", code: "PY", type: "Union Territory" },
 };
 function classifyJurisdiction(engineKey: string, title: string, text: string, existingState?: string | null): Jurisdiction {
-  const explicit = existingState || (title + " " + text.slice(0, 6000)).match(/\\b(?:state of|in|for)\\s+([A-Z][A-Za-z .&-]{2,40}?)(?: recruitment| government| state|$)/i)?.[1]?.trim() || null;
-  const norm = (explicit || "").toLowerCase().replace(/\\s+/g, " ").trim();
+  const explicit = existingState || (title + " " + text.slice(0, 6000)).match(/\b(?:state of|in|for)\s+([A-Z][A-Za-z .&-]{2,40}?)(?: recruitment| government| state|$)/i)?.[1]?.trim() || null;
+  const norm = (explicit || "").toLowerCase().replace(/\s+/g, " ").trim();
   const found = STATE_CODES[norm];
   if (found) return { jurisdiction: found.type, state: found.name, state_code: found.code, jurisdiction_code: found.code };
-  const upSignals = /\\b(?:upsssc|uppsc|uptet|super[- ]?tet|up police|uttar pradesh)\\b/i.test(engineKey + " " + title);
+  const upSignals = /\b(?:upsssc|uppsc|uptet|super[- ]?tet|up police|uttar pradesh)\b/i.test(engineKey + " " + title);
   if (upSignals) return { jurisdiction: "State", state: "Uttar Pradesh", state_code: "UP", jurisdiction_code: "UP" };
   return { jurisdiction: "India", state: null, state_code: null, jurisdiction_code: "IN" };
 }
@@ -62,7 +62,7 @@ function extractFeeClassification(text: string): FeeClassification {
   const currency = "INR" as const;
   const fee_classification: Record<string, unknown> = { source: "notice_text", candidates: [], status: "unparsed", reservation_category_independent: true };
   const candidates: Array<{category:string;amount:number}> = [];
-  const regex = /(?:₹|rs\\.?\\s*|inr\\s*)([\\d,]+(?:\\.\\d{1,2})?)\\s*(?:for|-)\\s*(general|ur|obc|sc|st|ews|pwd|female|women)/gi;
+  const regex = /(?:₹|rs\.?\s*|inr\s*)([\d,]+(?:\.\d{1,2})?)\s*(?:for|-)\s*(general|ur|obc|sc|st|ews|pwd|female|women)/gi;
   for (const match of text.matchAll(regex)) candidates.push({category:match[2].toUpperCase(),amount:Number(match[1].replace(/,/g,""))});
   fee_classification.candidates = candidates;
   if (candidates.length) fee_classification.status = "extracted_unverified";
