@@ -59,7 +59,70 @@ begin
       begin reviewed_at := (new_field->>'reviewedAt')::timestamptz;
       exception when others then reviewed_at := null; end;
       begin
-        if new_field->>'date' !~ '^\\d{4}-\\d{2}-\\d{2}$' then
+        if new_field->>'date' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2} then
+          date_value := null;
+        else
+          date_value := (new_field->>'date')::date;
+        end if;
+      exception when others then date_value := null; end;
+      if reviewed_by is null or reviewed_at is null or date_value is null or
+         to_char(date_value, 'YYYY-MM-DD') <> new_field->>'date' then
+        raise exception 'Verified date field % requires reviewedBy, valid reviewedAt and valid ISO calendar date', field_key;
+      end if;
+      if source_url is null or source_url !~ '^https://' then
+        raise exception 'Verified date field % requires HTTPS official sourceUrl', field_key;
+      end if;
+      source_host := lower(regexp_replace(split_part(split_part(source_url,'/',3),'?',1),':[0-9]+$',''));
+      if not (source_host = any(array[
+        'ssc.gov.in','uppsc.up.nic.in','uppsc.up.gov.in','upsssc.gov.in','uppbpb.gov.in',
+        'rrbapply.gov.in','rrbcdg.gov.in','upessc.up.gov.in','apply.upessc.org','nta.ac.in',
+        'ctet.nic.in','cbse.gov.in','nielit.gov.in','upsc.gov.in','ibps.in','sbi.co.in',
+        'rbi.org.in','joinindianarmy.nic.in','joinindiannavy.gov.in','agnipathvayu.cdac.in',
+        'upmsp.edu.in','navodaya.gov.in','licindia.in','updeled.gov.in','allahabadhighcourt.in',
+        'cpct.mp.gov.in','rkcl.in'
+      ])) and not exists (
+        select 1 from unnest(array[
+          'ssc.gov.in','uppsc.up.nic.in','uppsc.up.gov.in','upsssc.gov.in','uppbpb.gov.in',
+          'rrbapply.gov.in','rrbcdg.gov.in','upessc.up.gov.in','apply.upessc.org','nta.ac.in',
+          'ctet.nic.in','cbse.gov.in','nielit.gov.in','upsc.gov.in','ibps.in','sbi.co.in',
+          'rbi.org.in','joinindianarmy.nic.in','agnipathvayu.cdac.in','upmsp.edu.in',
+          'navodaya.gov.in','licindia.in','updeled.gov.in','allahabadhighcourt.in',
+          'cpct.mp.gov.in','rkcl.in'
+        ]) as domain
+        where source_host like '%.' || domain
+      ) then
+        raise exception 'Verified date field % source host is not allowlisted', field_key;
+      end if;
+    end if;
+
+    if TG_OP='UPDATE' and old_field is not null
+       and jsonb_typeof(old_field)='object' and old_field->>'status'='verified'
+       and changed then
+      if new_field is null or jsonb_typeof(new_field)<>'object'
+         or new_field->>'status'<>'verified'
+         or nullif(trim(new_field->>'reviewedBy'),'') is null
+         or new_field->>'reviewedAt' is null
+         or new_field->>'reviewedAt' = old_field->>'reviewedAt' then
+        raise exception 'Previously verified date field % cannot be downgraded or changed without a new explicit review', field_key;
+      end if;
+    end if;
+
+    if changed then
+      insert into public.recruitment_date_review_history(document_id,field_key,old_value,new_value,operation,changed_by)
+      values (NEW.id,field_key,old_field,new_field,TG_OP,coalesce(new_field->>'reviewedBy',NEW.verified_by));
+    end if;
+  end loop;
+  return NEW;
+end;
+$$;
+
+drop trigger if exists recruitment_verified_dates_guard on public.recruitment_documents;
+create trigger recruitment_verified_dates_guard
+before insert or update of candidate_dates or delete on public.recruitment_documents
+for each row execute function public.guard_recruitment_verified_dates();
+
+commit;
+ then
           date_value := null;
         else
           date_value := (new_field->>'date')::date;
