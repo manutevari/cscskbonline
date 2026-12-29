@@ -165,14 +165,16 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       };
       const titleYear = notice.title.match(/\\b(20[0-3]\\d)\\b/);
       const derivedCycleKey = titleYear ? `${resolvedEngineKey}-${titleYear[1]}` : null;
-      const geo = classifyJurisdiction(resolvedEngineKey, notice.title, fullText, existing?.state || null);\n      const fee = extractFeeClassification(fullText);\n      const documentRows = await rest(
+      const geo = classifyJurisdiction(resolvedEngineKey, notice.title, fullText, existing?.state || null);
+      const fee = extractFeeClassification(fullText);
+      const documentRows = await rest(
         "recruitment_documents?on_conflict=source_url",
         "POST",
         {
           source_url: notice.url, source_domain: sourceDomain, title: notice.title,
           engine_key: notice.engineKey, organization: notice.examName,
-          jurisdiction: resolvedEngineKey.includes("up") || resolvedEngineKey.includes("super-tet") ? "State" : "India",
-          state: resolvedEngineKey.includes("up") || resolvedEngineKey.includes("super-tet") ? "Uttar Pradesh" : null,
+          jurisdiction: geo.jurisdiction, state: geo.state, state_code: geo.state_code, jurisdiction_code: geo.jurisdiction_code,
+          fee_currency: fee.fee_currency, application_fee_min: fee.application_fee_min, application_fee_max: fee.application_fee_max, fee_classification: fee.fee_classification,
           category: existing?.category || categoryByEngine[resolvedEngineKey] || null,
           notice_number: existing?.notice_number || null, published_at: existing?.published_at || null,
           exam_key: railwayClassification ? resolvedEngineKey : (existing?.exam_key || resolvedEngineKey), cycle_key: railwayClassification && existing?.cycle_key ? existing.cycle_key.replace(/^(?:rrb-ntpc|rrb-je|rrb-alp)-/, resolvedEngineKey+"-") : (existing?.cycle_key || derivedCycleKey),
