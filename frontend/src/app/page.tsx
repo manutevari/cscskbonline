@@ -51,7 +51,7 @@ function getServiceAnswer(q: string): string {
     return "### Ayushman Card Process\n\n1. Check eligibility via pmjay.gov.in\n2. Visit CSC with Aadhaar & mobile\n3. e-KYC via OTP or Fingerprint\n4. Card generated instantly\n\nDocuments: Aadhaar Card + Mobile Number + Ration Card (if available)";
   }
   if (lower.includes("pm kisan") || lower.includes("kisan")) {
-    return "### PM-KISAN Eligibility\n\nLandholding farmer families with cultivable land. Annual benefit: ₹6,000 in 3 installments.\n\nDocuments: Aadhaar + Bank Passbook + Khatauni (Land Record)\n\nSource: pmkisan.gov.in";
+    return "### PM-KISAN Eligibility\n\nLandholding farmer families with cultivable land. Annual benefit: ₹6,000 in 3 installments.\n\nDocuments: Aadhaar + Bank Passbook + Khatauni (Land Record)";
   }
   if (lower.includes("income") || lower.includes("aay")) {
     return "### Income Certificate — Required Documents\n\n1. Aadhaar Card\n2. Passport-size photo\n3. Self-declaration form\n4. Previous income proof or Ration card\n\nFee: ₹30–50 + CSC service charge\nTime: 7–15 working days";
@@ -524,7 +524,6 @@ export default function Home() {
               <ul className="footer-links">
                 {[
                   { label: "Official CSC Portal", href: "https://csc.gov.in/" },
-                  { label: "PM Kisan Portal", href: "https://pmkisan.gov.in/" },
                   { label: "UIDAI (Aadhaar)", href: "https://uidai.gov.in/" },
                   { label: "Ayushman Bharat", href: "https://pmjay.gov.in/" },
                   { label: "More Links →", href: "#" },
