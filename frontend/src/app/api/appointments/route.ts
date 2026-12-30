@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 type Booking = {
@@ -115,7 +115,7 @@ async function sendSMS(to: string, appointment: Booking, verificationToken: stri
     body: JSON.stringify({
       template_id: templateId,
       recipients: [{
-        mobiles: to.startsWith("91") ? to : `91${to}`,
+        mobiles: toWhatsAppPhone(to),
         VAR1: appointment.name,
         VAR2: appointment.id,
         VAR3: appointment.service,
@@ -175,6 +175,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "That time slot has just been booked. Please choose another slot.", code: "SLOT_BOOKED" }, { status: 409, headers: { "Cache-Control": "no-store" } });
     }
 
+    // Atomic daily quota, claimed before saving or sending notifications.
+    const quotaSecret = process.env.BOOKING_QUOTA_HMAC_SECRET;
+    if (!quotaSecret) {
+      console.error("Missing BOOKING_QUOTA_HMAC_SECRET");
+      return NextResponse.json({ error: "Booking service temporarily unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    const quotaDay = todayIST();
+    const quotaKey = "m:" + createHmac("sha256", quotaSecret).update("booking-quota:" + mobile).digest("hex");
+    const quota = await supabase("rpc/claim_booking_quota", { method: "POST", body: JSON.stringify({ p_key: quotaKey }) });
+    if (quota !== "ok") {
+      const error = quota === "mobile"
+        ? "This mobile number has reached today's booking limit. Please contact the CSC centre."
+        : "Online booking has reached today's limit. Please contact the CSC centre.";
+      return NextResponse.json({ error, code: "BOOKING_LIMIT" }, { status: 429, headers: { "Cache-Control": "no-store" } });
+    }
+
     const verificationToken = randomBytes(32).toString("base64url");
     const verificationTokenHash = createHash("sha256").update(verificationToken).digest("hex");
     const appointment: Booking = {
@@ -187,6 +203,12 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       const message = String(error);
       if (message.includes("appointments_date_time_unique")) {
+        try {
+          const released = await supabase("rpc/release_booking_quota", { method: "POST", body: JSON.stringify({ p_key: quotaKey, p_day: quotaDay }) });
+          if (released !== true) console.error("Booking quota refund returned an unexpected result");
+        } catch (refundError) {
+          console.error("Booking quota refund failed:", refundError instanceof Error ? refundError.message : "unknown");
+        }
         return NextResponse.json({ error: "That time slot has just been booked. Please choose another slot.", code: "SLOT_BOOKED" }, { status: 409, headers: { "Cache-Control": "no-store" } });
       }
       throw error;
