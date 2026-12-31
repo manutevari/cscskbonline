@@ -33,7 +33,7 @@ function extractAfterLabels(text: string, labels: RegExp[], maxLength = 500): { 
 /** Extracts only verbatim, label-anchored eligibility details; no inferred defaults. */
 export function extractRecruitmentEligibility(sourceText: string): RecruitmentEligibility {
   const age = extractAfterLabels(sourceText, [
-    /(?:age\s*limit|age\s*as\s*on|maximum\s*age|minimum\s*age|आयु\s*सीमा|अधिकतम\s*आयु|न्यूनतम\s*आयु)\b?/i,
+    /(?:age\s*limit|age\s*as\s*on|maximum\s*age|minimum\s*age|आयु\s*सीमा|अधिकतम\s*आयु|न्यूनतम\s*आयु)/i,
   ], 240);
   const fee = extractAfterLabels(sourceText, [
     /(?:application\s*fee|examination\s*fee|exam\s*fee|fee\s*details|आवेदन\s*शुल्क|परीक्षा\s*शुल्क|आवेदन\s*फीस)/i,
