@@ -1,0 +1,57 @@
+name: Recruitment Governance Database Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase-governance/**"
+      - "supabase/tests/**"
+      - ".github/workflows/recruitment-governance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  governance:
+    name: Disposable PostgreSQL governance migration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 2.84.2
+
+      - name: Start isolated local Supabase database
+        working-directory: supabase-governance
+        run: supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Verify local migration history
+        working-directory: supabase-governance
+        run: supabase migration list --local
+
+      - name: Verify governance schema and functions
+        working-directory: supabase-governance
+        run: |
+          supabase db query --local --output json "select
+            to_regclass('public.recruitment_documents') is not null as documents_fixture,
+            to_regclass('public.recruitment_candidates') is not null as candidates,
+            to_regclass('public.recruitment_records') is not null as records,
+            to_regclass('public.recruitment_revisions') is not null as revisions,
+            to_regclass('public.recruitment_audit_events') is not null as audit_events,
+            to_regclass('public.recruitment_public_records') is not null as public_view"
+      - name: Run governance SQL regression suite
+        working-directory: supabase-governance
+        run: |
+          supabase status -o env > /tmp/supabase-local.env
+          DB_URL="$(sed -n 's/^DB_URL=//p' /tmp/supabase-local.env | tr -d '"')"
+          test -n "$DB_URL"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f ../supabase/tests/20270101_recruitment_governance.sql
+
+      - name: Stop disposable Supabase stack
+        if: always()
+        working-directory: supabase-governance
+        run: supabase stop --no-backup
