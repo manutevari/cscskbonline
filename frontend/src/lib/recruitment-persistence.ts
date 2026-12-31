@@ -84,7 +84,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const resolvedExamName = railwayClassification?.examName || notice.examName;
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
-      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number&limit=1", "GET");
+      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number,age,fee,qual&limit=1", "GET");
       const existing = Array.isArray(existingRows) ? existingRows[0] : null;
       const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
       const nextVerificationStatus = unchangedVerified ? "verified" : "pending_review";
@@ -154,6 +154,9 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
             notice_number: existing?.notice_number || null, published_at: existing?.published_at || null,
             exam_key: railwayClassification ? resolvedEngineKey : (existing?.exam_key || resolvedEngineKey),
             cycle_key: railwayClassification && existing?.cycle_key ? existing.cycle_key.replace(/^(?:rrb-ntpc|rrb-je|rrb-alp)-/, resolvedEngineKey+"-") : (existing?.cycle_key || derivedCycleKey),
+            age: notice.eligibility.age || existing?.age || null,
+            fee: notice.eligibility.fee || existing?.fee || null,
+            qual: notice.eligibility.qual || existing?.qual || null,
             candidate_dates: candidateDates, raw_text: fullText.slice(0, 60000),
             content_hash: contentHash, verification_status: nextVerificationStatus,
             last_seen_at: notice.retrievedAt, updated_at: new Date().toISOString(),
