@@ -90,10 +90,44 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const nextVerificationStatus = unchangedVerified ? "verified" : "pending_review";
       const extractedCandidateDates = buildExtractedCandidateDates(extracted, cleanDate);
       const protectVerified = shouldProtectVerifiedRecord(existing, contentHash);
-      // Changed verified records are immutable; proposed dates travel only in pending-review evidence/events.
+      // Every distinct source revision is staged as a candidate. Verified records are never
+      // written by the extraction worker; only the reviewer RPC can approve a candidate.
       const candidateDates = protectVerified
         ? extractedCandidateDates
         : { ...(existing?.candidate_dates || {}), ...extractedCandidateDates };
+      const candidateFingerprint = sha(`candidate|${notice.url}|${contentHash}`);
+      const candidateRows = await rest(
+        "recruitment_candidates?on_conflict=event_fingerprint",
+        "POST",
+        {
+          document_id: existing?.id || null,
+          source_url: notice.url,
+          source_domain: sourceDomain,
+          title: notice.title,
+          content_hash: contentHash,
+          candidate_dates: candidateDates,
+          evidence: {
+            excerpt: fullText.slice(0, 1800),
+            retrievedAt: notice.retrievedAt,
+            sourceScore: notice.sourceScore,
+            signals: notice.signals || [],
+            protectedVerifiedRecord: protectVerified,
+          },
+          event_fingerprint: candidateFingerprint,
+          status: "pending_review",
+        },
+        "resolution=ignore-duplicates,return=representation"
+      );
+      const candidateId = Array.isArray(candidateRows) ? candidateRows[0]?.id : candidateRows?.id;
+      if (!candidateId) {
+        // Duplicate candidate is safe: fetch the existing row by its stable fingerprint.
+        const existingCandidate = await rest(
+          "recruitment_candidates?event_fingerprint=eq." + encodeURIComponent(candidateFingerprint) + "&select=id&limit=1",
+          "GET"
+        );
+        const resolvedCandidateId = Array.isArray(existingCandidate) ? existingCandidate[0]?.id : null;
+        if (!resolvedCandidateId) throw new Error("Candidate upsert/read-back failed.");
+      }
       const categoryByEngine: Record<string,string> = {
         "ssc-cgl":"SSC","ssc-chsl":"SSC","ssc-mts":"SSC","ssc-gd":"SSC","ssc-cpo":"SSC","ssc-steno":"SSC",
         "rrb-ntpc":"Railway","rrb-je":"Railway","rrb-alp":"Railway","rrb-group-d":"Railway","rrb-alp-tech":"Railway",
