@@ -48,3 +48,42 @@ export function extractRecruitmentEligibility(sourceText: string): RecruitmentEl
     evidence: { age: age?.evidence || null, fee: fee?.evidence || null, qual: qual?.evidence || null },
   };
 }
+
+
+export type RecruitmentNoticeMetadata = {
+  noticeNumber: string | null;
+  publishedAt: string | null;
+  state: string | null;
+};
+
+function firstLabeledValue(text: string, labels: RegExp[], maxLength = 120): string | null {
+  const normalized = normalizeText(text);
+  for (const line of normalized.split(/\n+/)) {
+    for (const label of labels) {
+      const match = line.match(label);
+      if (!match || match.index === undefined) continue;
+      const value = line.slice(match.index + match[0].length).replace(/^\s*[:：–—-]?\s*/, "").trim();
+      if (value) return value.slice(0, maxLength).trim();
+    }
+  }
+  return null;
+}
+
+/** Extracts explicit notice metadata only; state is not guessed from notice wording. */
+export function extractRecruitmentNoticeMetadata(sourceText: string): RecruitmentNoticeMetadata {
+  const noticeNumber = firstLabeledValue(sourceText, [
+    /(?:advertisement\s*(?:no\.?|number)|notification\s*(?:no\.?|number)|notice\s*(?:no\.?|number)|क्रमांक|विज्ञापन\s*संख्या|अधिसूचना\s*संख्या)/i,
+  ]);
+  const publishedRaw = firstLabeledValue(sourceText, [
+    /(?:date\s*of\s*(?:issue|publication)|issued\s*on|dated|publication\s*date|जारी\s*करने\s*की\s*तिथि|प्रकाशन\s*तिथि)/i,
+  ]);
+  const dateMatch = publishedRaw?.match(/\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\s+[A-Za-z]+\s+\d{4})\b/);
+  const state = firstLabeledValue(sourceText, [
+    /(?:state\s*of\s*domicile|state\s*:\s*|राज्य\s*का\s*नाम|राज्य\s*:)/i,
+  ], 80);
+  return {
+    noticeNumber: noticeNumber || null,
+    publishedAt: dateMatch?.[0] || null,
+    state: state || null,
+  };
+}
