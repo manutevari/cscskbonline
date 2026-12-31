@@ -70,3 +70,88 @@ test("evidence validation preserves exact source-backed dates", () => {
   assert.equal(validated.dates.lastDate, "31 January 2027");
   assert.equal(validated.evidence.lastDate.confidence, 0.9);
 });
+
+const deterministicFallback = {
+  formStartDate: null,
+  lastDate: "30 January 2027",
+  correctionDate: null,
+  examDate: null,
+  admitCardDate: null,
+  resultDate: null,
+};
+
+function mockProviderFailure(name = "TimeoutError"): typeof fetch {
+  return async () => {
+    const error = new Error("simulated provider failure");
+    error.name = name;
+    throw error;
+  };
+}
+
+test("provider exceptions are bounded to two attempts and preserve deterministic fallback", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalApiKey = process.env.OPENROUTER_API_KEY;
+  const originalModel = process.env.RECRUITMENT_LLM_MODEL;
+  let calls = 0;
+  process.env.OPENROUTER_API_KEY = "test-only-key";
+  process.env.RECRUITMENT_LLM_MODEL = "test-model";
+  globalThis.fetch = async (...args: Parameters<typeof fetch>) => {
+    calls += 1;
+    return mockProviderFailure()(...args);
+  };
+  try {
+    const { runRecruitmentExtractionGraph } = await import("./recruitment-extraction-graph");
+    const result = await runRecruitmentExtractionGraph(
+      "Official recruitment notice. Application dates are listed in this source text for retry testing.",
+      deterministicFallback,
+    );
+    assert.equal(calls, 2);
+    assert.deepEqual(result, deterministicFallback);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = originalApiKey;
+    if (originalModel === undefined) delete process.env.RECRUITMENT_LLM_MODEL;
+    else process.env.RECRUITMENT_LLM_MODEL = originalModel;
+  }
+});
+
+test("provider exception followed by valid response succeeds on the second bounded attempt", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalApiKey = process.env.OPENROUTER_API_KEY;
+  const originalModel = process.env.RECRUITMENT_LLM_MODEL;
+  let calls = 0;
+  process.env.OPENROUTER_API_KEY = "test-only-key";
+  process.env.RECRUITMENT_LLM_MODEL = "test-model";
+  const validExtraction = fixture();
+  globalThis.fetch = async () => {
+    calls += 1;
+    if (calls === 1) {
+      const error = new Error("simulated transient timeout");
+      error.name = "TimeoutError";
+      throw error;
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: JSON.stringify(validExtraction) } }],
+      }),
+    } as Response;
+  };
+  try {
+    const { runRecruitmentExtractionGraph } = await import("./recruitment-extraction-graph");
+    const source = "Official notice: Last date to apply: 31 January 2027. Full details and instructions are provided here.";
+    const result = await runRecruitmentExtractionGraph(source, {
+      ...deterministicFallback,
+      lastDate: null,
+    });
+    assert.equal(calls, 2);
+    assert.equal(result.lastDate, "31 January 2027");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = originalApiKey;
+    if (originalModel === undefined) delete process.env.RECRUITMENT_LLM_MODEL;
+    else process.env.RECRUITMENT_LLM_MODEL = originalModel;
+  }
+});
