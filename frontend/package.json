@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "test:recruitment": "node --experimental-strip-types --test src/lib/recruitment-extraction-graph.test.ts",
-    "test:privacy": "node --experimental-strip-types --test src/app/api/privacy/data-deletion/route.test.ts",
+    "test:privacy": "node qa/privacy-request-api.e2e.mjs",
     "test:all": "npm run test:recruitment && npm run test:privacy"
   },
   "dependencies": {
