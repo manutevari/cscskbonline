@@ -36,7 +36,7 @@ const State = Annotation.Root({
   errorCode: Annotation<string>,
 });
 
-function parseModelJson(content: string): unknown {
+export function parseRecruitmentModelJson(content: string): unknown {
   const trimmed = content.trim();
   if (!trimmed) throw new Error("JSON_EMPTY");
   const unfenced = trimmed
@@ -102,7 +102,7 @@ const requestNode = async (state: GraphState) => {\n  const attempt = state.atte
 
 const parseNode = (state: GraphState) => {
   try {
-    return { extraction: parseModelJson(state.rawContent), failed: false, errorCode: "" } as any;
+    return { extraction: parseRecruitmentModelJson(state.rawContent), failed: false, errorCode: "" } as any;
   } catch (error) {
     return { failed: true, stage: "json_parse" as const, errorCode: error instanceof Error && error.message === "JSON_EMPTY" ? "JSON_EMPTY" : "JSON_INVALID" };
   }
