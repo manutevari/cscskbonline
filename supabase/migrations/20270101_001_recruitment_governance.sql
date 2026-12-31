@@ -70,14 +70,15 @@ create index if not exists recruitment_audit_events_created_idx
 create or replace function public.guard_recruitment_record_immutability()
 returns trigger language plpgsql set search_path = public, pg_temp as $$
 begin
-  if current_setting('app.recruitment_governance_write', true) = 'approved_record_rpc' then
-    return new;
-  end if;
-  if tg_op = 'DELETE' then
-    raise exception 'approved recruitment records cannot be deleted' using errcode = '42501';
-  end if;
-  if (to_jsonb(new) - 'published_at') is distinct from (to_jsonb(old) - 'published_at') then
-    raise exception 'approved recruitment record is immutable; create a revision candidate' using errcode = '42501';
+  -- SECURITY DEFINER reviewer RPCs execute as the migration owner (postgres).
+  -- Ordinary service_role/API sessions cannot bypass this with a caller-settable GUC.
+  if current_user <> 'postgres' then
+    if tg_op = 'DELETE' then
+      raise exception 'approved recruitment records cannot be deleted' using errcode = '42501';
+    end if;
+    if (to_jsonb(new) - 'published_at') is distinct from (to_jsonb(old) - 'published_at') then
+      raise exception 'approved recruitment record is immutable; create a revision candidate' using errcode = '42501';
+    end if;
   end if;
   return new;
 end;
@@ -139,7 +140,6 @@ begin
   select * into v_record from public.recruitment_records
    where source_url = v_candidate.source_url for update;
 
-  perform set_config('app.recruitment_governance_write','approved_record_rpc',true);
   if not found then
     insert into public.recruitment_records(
       source_url,source_domain,title,content_hash,approved_dates,approved_evidence,current_revision,approved_by
