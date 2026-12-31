@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test:recruitment": "node --experimental-strip-types --test src/lib/recruitment-extraction-graph.test.ts"
+    "test:recruitment": "node --experimental-strip-types --test src/lib/recruitment-extraction-graph.test.ts",
+    "test:privacy": "node --experimental-strip-types --test src/app/api/privacy/data-deletion/route.test.ts",
+    "test:all": "npm run test:recruitment && npm run test:privacy"
   },
   "dependencies": {
     "jszip": "^3.10.1",
