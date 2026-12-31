@@ -4,8 +4,8 @@ import {
   RecruitmentDateExtractionSchema,
   validateEvidence,
   type RecruitmentDateExtraction,
-} from "@/lib/recruitment-date-schema";
-import { auditRecruitmentParsing, type RecruitmentParsingStage } from "@/lib/recruitment-parsing-audit";
+} from "./recruitment-date-schema";
+import { auditRecruitmentParsing, type RecruitmentParsingStage } from "./recruitment-parsing-audit";
 
 type DateMap = Record<string, string | null>;
 type GraphState = {
