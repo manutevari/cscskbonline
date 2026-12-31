@@ -76,9 +76,7 @@ begin
     if tg_op = 'DELETE' then
       raise exception 'approved recruitment records cannot be deleted' using errcode = '42501';
     end if;
-    if (to_jsonb(new) - 'published_at') is distinct from (to_jsonb(old) - 'published_at') then
-      raise exception 'approved recruitment record is immutable; create a revision candidate' using errcode = '42501';
-    end if;
+    raise exception 'approved records can only be changed through reviewer/publication RPCs' using errcode = '42501';
   end if;
   return new;
 end;
@@ -251,7 +249,7 @@ grant execute on function public.recruitment_publish_record(uuid) to authenticat
 grant execute on function public.recruitment_unpublish_record(uuid) to authenticated;
 
 grant select,insert,update on public.recruitment_candidates to service_role;
-grant select,insert,update on public.recruitment_records to service_role;
+grant select on public.recruitment_records to service_role;
 grant select,insert on public.recruitment_revisions to service_role;
 grant select,insert on public.recruitment_audit_events to service_role;
 
