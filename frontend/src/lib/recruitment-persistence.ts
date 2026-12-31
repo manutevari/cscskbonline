@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { redactRecruitmentPersonalData } from "@/lib/recruitment-personal-data";
 import type { NoticeEvidence } from "@/lib/recruitment-langgraph";
 import { shouldProtectVerifiedRecord, buildExtractedCandidateDates } from "@/lib/recruitment-persistence-policy";
 
@@ -82,6 +83,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const railwayClassification = classifyRailwayNotice(notice.url, notice.title, fullText);
       const resolvedEngineKey = railwayClassification?.engineKey || notice.engineKey;
       const resolvedExamName = railwayClassification?.examName || notice.examName;
+      const sanitizedText = redactRecruitmentPersonalData(fullText);
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
       const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number,age,fee,qual&limit=1", "GET");
@@ -107,7 +109,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
           content_hash: contentHash,
           candidate_dates: candidateDates,
           evidence: {
-            excerpt: fullText.slice(0, 1800),
+            excerpt: sanitizedText.slice(0, 1800),
             retrievedAt: notice.retrievedAt,
             sourceScore: notice.sourceScore,
             signals: notice.signals || [],
@@ -157,7 +159,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
             age: notice.eligibility.age || existing?.age || null,
             fee: notice.eligibility.fee || existing?.fee || null,
             qual: notice.eligibility.qual || existing?.qual || null,
-            candidate_dates: candidateDates, raw_text: fullText.slice(0, 60000),
+            candidate_dates: candidateDates, raw_text: sanitizedText.slice(0, 60000),
             content_hash: contentHash, verification_status: nextVerificationStatus,
             last_seen_at: notice.retrievedAt, updated_at: new Date().toISOString(),
           }, "resolution=merge-duplicates,return=representation"
@@ -165,7 +167,8 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         documentId = Array.isArray(documentRows) ? documentRows[0]?.id : documentRows?.id;
         if (!documentId) throw new Error("Document upsert returned no document ID.");
       }
-      const parts = notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1400),contentHash:sha(fullText.slice(0,1400)),metadata:{}}];
+      const sourceParts = notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1400),contentHash:sha(fullText.slice(0,1400)),metadata:{}}];
+      const parts = sourceParts.map(part => ({ ...part, text: redactRecruitmentPersonalData(part.text), contentHash: sha(redactRecruitmentPersonalData(part.text)) }));
       if (parts.length && !protectVerified) {
         const vectors = OPENAI_KEY ? await embeddings(parts.map(p=>p.text)) : parts.map(() => null);
         const rows = parts.map((part,i)=>({
@@ -181,7 +184,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         {
           document_id: documentId, source_url: notice.url, source_domain: sourceDomain,
           source_title: notice.title, source_type: "official_primary",
-          evidence_status: "pending_review", excerpt: fullText.slice(0,1800),
+          evidence_status: "pending_review", excerpt: sanitizedText.slice(0,1800),
           retrieved_at: notice.retrievedAt, content_hash: contentHash,
           metadata: { engineKey: notice.engineKey, sourceScore: notice.sourceScore, candidateDates, signals: notice.signals || [] }
         },
