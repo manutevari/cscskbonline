@@ -210,7 +210,6 @@ test("notice metadata extraction captures explicit notice number, issue date and
 });
 
 test("notice metadata remains null when source does not state values", () => {
-  const { extractRecruitmentNoticeMetadata } = require("./recruitment-eligibility-extraction.ts");
   assert.deepEqual(extractRecruitmentNoticeMetadata("General recruitment information only."), {
     noticeNumber: null, publishedAt: null, state: null,
   });
