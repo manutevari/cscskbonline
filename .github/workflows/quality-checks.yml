@@ -33,6 +33,8 @@ jobs:
         run: npx tsc --noEmit
       - name: Recruitment extraction regression tests
         run: npm run test:recruitment
+      - name: Privacy request API regression tests
+        run: npm run test:privacy
       - name: Security audit
         run: npm audit --audit-level=high
       - name: Production build
