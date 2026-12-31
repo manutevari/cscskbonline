@@ -1,0 +1,16 @@
+project_id = "cscskb-governance-ci"
+
+[api]
+enabled = false
+
+[db]
+port = 55432
+shadow_port = 55430
+major_version = 17
+
+[db.migrations]
+enabled = true
+schema_paths = []
+
+[db.seed]
+enabled = false
