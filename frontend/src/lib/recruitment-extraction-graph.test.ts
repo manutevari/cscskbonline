@@ -8,6 +8,7 @@ import {
 } from "./recruitment-date-schema.ts";
 import { parseRecruitmentModelJson } from "./recruitment-extraction-graph.ts";
 import { extractRecruitmentEligibility, extractRecruitmentNoticeMetadata } from "./recruitment-eligibility-extraction.ts";
+import { redactRecruitmentPersonalData } from "./recruitment-personal-data.ts";
 
 function fixture(): RecruitmentDateExtraction {
   const emptyEvidence = { excerpt: "", confidence: 0 };
@@ -213,4 +214,14 @@ test("notice metadata remains null when source does not state values", () => {
   assert.deepEqual(extractRecruitmentNoticeMetadata("General recruitment information only."), {
     noticeNumber: null, publishedAt: null, state: null,
   });
+});
+
+test("recruitment persistence redacts common personal identifiers before storage", () => {
+  const source = "Contact candidate@example.com; Aadhaar 1234 5678 9012; PAN ABCDE1234F; phone 9876543210. Date 01.02.2027.";
+  const safe = redactRecruitmentPersonalData(source);
+  assert.doesNotMatch(safe, /candidate@example\.com/i);
+  assert.doesNotMatch(safe, /1234 5678 9012/);
+  assert.doesNotMatch(safe, /ABCDE1234F/i);
+  assert.doesNotMatch(safe, /9876543210/);
+  assert.match(safe, /01\.02\.2027/);
 });
