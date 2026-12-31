@@ -7,7 +7,7 @@ import {
   type RecruitmentDateExtraction,
 } from "./recruitment-date-schema.ts";
 import { parseRecruitmentModelJson } from "./recruitment-extraction-graph.ts";
-import { extractRecruitmentEligibility } from "./recruitment-eligibility-extraction.ts";
+import { extractRecruitmentEligibility, extractRecruitmentNoticeMetadata } from "./recruitment-eligibility-extraction.ts";
 
 function fixture(): RecruitmentDateExtraction {
   const emptyEvidence = { excerpt: "", confidence: 0 };
@@ -194,4 +194,24 @@ test("eligibility extraction leaves absent fields null and does not invent value
   const { extractRecruitmentEligibility } = await import("./recruitment-eligibility-extraction.ts");
   const result = extractRecruitmentEligibility("Official recruitment notice. Application schedule will be announced later.");
   assert.deepEqual(result, { age: null, fee: null, qual: null, evidence: { age: null, fee: null, qual: null } });
+});
+
+
+test("notice metadata extraction captures explicit notice number, issue date and state", () => {
+  
+  const result = extractRecruitmentNoticeMetadata([
+    "Advertisement No.: 12/2027",
+    "Date of Issue: 02/01/2027",
+    "State: Uttar Pradesh",
+  ].join("\n"));
+  assert.equal(result.noticeNumber, "12/2027");
+  assert.equal(result.publishedAt, "02/01/2027");
+  assert.equal(result.state, "Uttar Pradesh");
+});
+
+test("notice metadata remains null when source does not state values", () => {
+  const { extractRecruitmentNoticeMetadata } = require("./recruitment-eligibility-extraction.ts");
+  assert.deepEqual(extractRecruitmentNoticeMetadata("General recruitment information only."), {
+    noticeNumber: null, publishedAt: null, state: null,
+  });
 });
