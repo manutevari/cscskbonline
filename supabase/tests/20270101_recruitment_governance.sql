@@ -88,7 +88,7 @@ do $$
 begin
   begin
     update public.recruitment_revisions set change_reason='tampered'
-     where record_id=:'approved_record_id'::uuid;
+     where record_id=current_setting('pr141.approved_record_id')::uuid;
     raise exception 'FAIL: revision history was mutable';
   exception when insufficient_privilege then
     null;
