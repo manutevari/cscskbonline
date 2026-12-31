@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
+import { redactRecruitmentPersonalData } from "@/lib/recruitment-personal-data";
 import type { NoticeEvidence } from "@/lib/recruitment-langgraph";
+import { shouldProtectVerifiedRecord, buildExtractedCandidateDates } from "@/lib/recruitment-persistence-policy";
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -81,19 +83,53 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const railwayClassification = classifyRailwayNotice(notice.url, notice.title, fullText);
       const resolvedEngineKey = railwayClassification?.engineKey || notice.engineKey;
       const resolvedExamName = railwayClassification?.examName || notice.examName;
+      const sanitizedText = redactRecruitmentPersonalData(fullText);
       const contentHash = sha(fullText || notice.url);
       const extracted = notice.dates || {};
-      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number&limit=1", "GET");
+      const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number,age,fee,qual&limit=1", "GET");
       const existing = Array.isArray(existingRows) ? existingRows[0] : null;
       const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
       const nextVerificationStatus = unchangedVerified ? "verified" : "pending_review";
-      const extractedCandidateDates = Object.fromEntries([
-        ["start", extracted.formStartDate], ["last", extracted.lastDate],
-        ["correction", extracted.correctionDate], ["examDate", extracted.examDate],
-        ["admit", extracted.admitCardDate], ["result", extracted.resultDate],
-      ].map(([key, value]) => [key, cleanDate(value as string | null | undefined)]).filter(([, value]) => value !== null));
-      // A scan with no date extraction must not erase dates already captured from a notice.
-      const candidateDates = { ...(existing?.candidate_dates || {}), ...extractedCandidateDates };
+      const extractedCandidateDates = buildExtractedCandidateDates(extracted, cleanDate);
+      const protectVerified = shouldProtectVerifiedRecord(existing, contentHash);
+      // Every distinct source revision is staged as a candidate. Verified records are never
+      // written by the extraction worker; only the reviewer RPC can approve a candidate.
+      const candidateDates = protectVerified
+        ? extractedCandidateDates
+        : { ...(existing?.candidate_dates || {}), ...extractedCandidateDates };
+      const candidateFingerprint = sha(`candidate|${notice.url}|${contentHash}`);
+      const candidateRows = await rest(
+        "recruitment_candidates?on_conflict=event_fingerprint",
+        "POST",
+        {
+          document_id: existing?.id || null,
+          source_url: notice.url,
+          source_domain: sourceDomain,
+          title: notice.title,
+          content_hash: contentHash,
+          candidate_dates: candidateDates,
+          evidence: {
+            excerpt: sanitizedText.slice(0, 1800),
+            retrievedAt: notice.retrievedAt,
+            sourceScore: notice.sourceScore,
+            signals: notice.signals || [],
+            protectedVerifiedRecord: protectVerified,
+          },
+          event_fingerprint: candidateFingerprint,
+          status: "pending_review",
+        },
+        "resolution=ignore-duplicates,return=representation"
+      );
+      const candidateId = Array.isArray(candidateRows) ? candidateRows[0]?.id : candidateRows?.id;
+      if (!candidateId) {
+        // Duplicate candidate is safe: fetch the existing row by its stable fingerprint.
+        const existingCandidate = await rest(
+          "recruitment_candidates?event_fingerprint=eq." + encodeURIComponent(candidateFingerprint) + "&select=id&limit=1",
+          "GET"
+        );
+        const resolvedCandidateId = Array.isArray(existingCandidate) ? existingCandidate[0]?.id : null;
+        if (!resolvedCandidateId) throw new Error("Candidate upsert/read-back failed.");
+      }
       const categoryByEngine: Record<string,string> = {
         "ssc-cgl":"SSC","ssc-chsl":"SSC","ssc-mts":"SSC","ssc-gd":"SSC","ssc-cpo":"SSC","ssc-steno":"SSC",
         "rrb-ntpc":"Railway","rrb-je":"Railway","rrb-alp":"Railway","rrb-group-d":"Railway","rrb-alp-tech":"Railway",
@@ -105,27 +141,35 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       };
       const titleYear = notice.title.match(/\\b(20[0-3]\\d)\\b/);
       const derivedCycleKey = titleYear ? `${resolvedEngineKey}-${titleYear[1]}` : null;
-      const documentRows = await rest(
-        "recruitment_documents?on_conflict=source_url",
-        "POST",
-        {
-          source_url: notice.url, source_domain: sourceDomain, title: notice.title,
-          engine_key: notice.engineKey, organization: notice.examName,
-          jurisdiction: resolvedEngineKey.includes("up") || resolvedEngineKey.includes("super-tet") ? "State" : "India",
-          state: resolvedEngineKey.includes("up") || resolvedEngineKey.includes("super-tet") ? "Uttar Pradesh" : null,
-          category: existing?.category || categoryByEngine[resolvedEngineKey] || null,
-          notice_number: existing?.notice_number || null, published_at: existing?.published_at || null,
-          exam_key: railwayClassification ? resolvedEngineKey : (existing?.exam_key || resolvedEngineKey), cycle_key: railwayClassification && existing?.cycle_key ? existing.cycle_key.replace(/^(?:rrb-ntpc|rrb-je|rrb-alp)-/, resolvedEngineKey+"-") : (existing?.cycle_key || derivedCycleKey),
-          candidate_dates: candidateDates, raw_text: fullText.slice(0, 60000),
-          content_hash: contentHash, verification_status: nextVerificationStatus,
-          last_seen_at: notice.retrievedAt, updated_at: new Date().toISOString(),
-        },
-        "resolution=merge-duplicates,return=representation"
-      );
-      const documentId = Array.isArray(documentRows) ? documentRows[0]?.id : documentRows?.id;
-      if (!documentId) throw new Error("Document upsert returned no document ID.");
-      const parts = notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1400),contentHash:sha(fullText.slice(0,1400)),metadata:{}}];
-      if (parts.length) {
+      let documentId: string;
+      if (protectVerified) {
+        documentId = existing!.id!;
+      } else {
+        const documentRows = await rest(
+          "recruitment_documents?on_conflict=source_url", "POST",
+          {
+            source_url: notice.url, source_domain: sourceDomain, title: notice.title,
+            engine_key: notice.engineKey, organization: notice.examName,
+            jurisdiction: resolvedEngineKey.includes("up") || resolvedEngineKey.includes("super-tet") ? "State" : "India",
+            state: notice.metadata.state || (resolvedEngineKey.includes("up") || resolvedEngineKey.includes("super-tet") ? "Uttar Pradesh" : existing?.state || null),
+            category: existing?.category || categoryByEngine[resolvedEngineKey] || null,
+            notice_number: notice.metadata.noticeNumber || existing?.notice_number || null, published_at: notice.metadata.publishedAt || existing?.published_at || null,
+            exam_key: railwayClassification ? resolvedEngineKey : (existing?.exam_key || resolvedEngineKey),
+            cycle_key: railwayClassification && existing?.cycle_key ? existing.cycle_key.replace(/^(?:rrb-ntpc|rrb-je|rrb-alp)-/, resolvedEngineKey+"-") : (existing?.cycle_key || derivedCycleKey),
+            age: notice.eligibility.age || existing?.age || null,
+            fee: notice.eligibility.fee || existing?.fee || null,
+            qual: notice.eligibility.qual || existing?.qual || null,
+            candidate_dates: candidateDates, raw_text: sanitizedText.slice(0, 60000),
+            content_hash: contentHash, verification_status: nextVerificationStatus,
+            last_seen_at: notice.retrievedAt, updated_at: new Date().toISOString(),
+          }, "resolution=merge-duplicates,return=representation"
+        );
+        documentId = Array.isArray(documentRows) ? documentRows[0]?.id : documentRows?.id;
+        if (!documentId) throw new Error("Document upsert returned no document ID.");
+      }
+      const sourceParts = notice.chunks.length ? notice.chunks : [{chunkIndex:0,text:fullText.slice(0,1400),contentHash:sha(fullText.slice(0,1400)),metadata:{}}];
+      const parts = sourceParts.map(part => ({ ...part, text: redactRecruitmentPersonalData(part.text), contentHash: sha(redactRecruitmentPersonalData(part.text)) }));
+      if (parts.length && !protectVerified) {
         const vectors = OPENAI_KEY ? await embeddings(parts.map(p=>p.text)) : parts.map(() => null);
         const rows = parts.map((part,i)=>({
           document_id: documentId, chunk_index: part.chunkIndex, chunk_text: part.text,
@@ -140,7 +184,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         {
           document_id: documentId, source_url: notice.url, source_domain: sourceDomain,
           source_title: notice.title, source_type: "official_primary",
-          evidence_status: "pending_review", excerpt: fullText.slice(0,1800),
+          evidence_status: "pending_review", excerpt: sanitizedText.slice(0,1800),
           retrieved_at: notice.retrievedAt, content_hash: contentHash,
           metadata: { engineKey: notice.engineKey, sourceScore: notice.sourceScore, candidateDates, signals: notice.signals || [] }
         },
@@ -155,7 +199,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         const events = await rest("recruitment_events?on_conflict=fingerprint","POST",{
           document_id: documentId, event_type: eventType, fingerprint: eventFingerprint,
           previous_data: existing ? { contentHash: existing.content_hash, candidateDates: existing.candidate_dates || {} } : {},
-          new_data: { title: notice.title, sourceUrl: notice.url, contentHash, candidateDates, signals: notice.signals || [] },
+          new_data: { title: notice.title, sourceUrl: notice.url, contentHash, candidateDates, reviewStatus: "pending_review", protectedVerifiedRecord: protectVerified, signals: notice.signals || [] },
           evidence_status: "pending_review"
         },"resolution=ignore-duplicates,return=representation");
         const eventId = Array.isArray(events) ? events[0]?.id : events?.id;

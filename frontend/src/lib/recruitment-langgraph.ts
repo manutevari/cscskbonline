@@ -5,10 +5,13 @@ import { RECRUITMENT_ENGINES, type RecruitmentEngine } from "@/lib/recruitment-e
 import { chunkNotice, type NoticeChunk } from "@/lib/recruitment-rag";
 import { extractRecruitmentDatesWithHuggingFace } from "@/lib/recruitment-llm-extraction";
 import { extractTableDates, isNonNotice } from "@/lib/recruitment-notice-rules";
+import { extractRecruitmentEligibility, extractRecruitmentNoticeMetadata, type RecruitmentEligibility, type RecruitmentNoticeMetadata } from "@/lib/recruitment-eligibility-extraction";
 
 export type NoticeEvidence = {
   engineKey: string; examName: string; title: string; url: string; domain: string;
   text: string; chunks: NoticeChunk[]; retrievedAt: string; dates: Record<string, string | null>;
+  eligibility: RecruitmentEligibility;
+  metadata: RecruitmentNoticeMetadata;
   status: "discovery_lead" | "pending_review"; sourceScore: number | null; signals?: string[];
 };
 type EngineResult = { engineKey: string; notices: NoticeEvidence[]; error?: string };
@@ -190,6 +193,8 @@ async function discoverEngine(engine: RecruitmentEngine): Promise<EngineResult> 
     notices.push({
       engineKey:engine.key,examName:engine.label,title,url:item.url,domain,
       text:body.slice(0,12000),chunks,retrievedAt:now,dates,
+      eligibility: extractRecruitmentEligibility(body),
+      metadata: extractRecruitmentNoticeMetadata(body),
       status:"discovery_lead",sourceScore:typeof (item as any).score === "number" ? (item as any).score : null,signals:classifySignals(title+" "+body),
     });
   }

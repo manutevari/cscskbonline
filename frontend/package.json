@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test:recruitment": "node --experimental-strip-types --test src/lib/recruitment-extraction-graph.test.ts",
+    "test:privacy": "node qa/privacy-request-api.e2e.mjs",
+    "test:all": "npm run test:recruitment && npm run test:privacy"
   },
   "dependencies": {
     "jszip": "^3.10.1",
@@ -15,7 +18,8 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tesseract.js": "^6.0.1",
-    "@langchain/langgraph": "^1.7.7"
+    "@langchain/langgraph": "^1.7.7",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",

@@ -10,7 +10,7 @@ export default function PrivacyPolicyPage() {
     <main style={{ maxWidth: 900, margin: "0 auto", padding: "48px 24px", lineHeight: 1.8 }}>
       <nav style={{ marginBottom: 24 }}><Link href="/">← Home</Link></nav>
       <h1>Privacy Policy & Personal Data Notice</h1>
-      <p><strong>Last updated: December 21, 2026</strong></p>
+      <p><strong>Last updated: January 1, 2027</strong></p>
       <p>CSCSKB Online (cscskb.online), operated as a privately managed website by Ankit Tiwari CSC Center in Shikohabad, explains below how personal data may be handled when you visit the website, contact us, use an appointment/token feature, or submit a privacy request. This website is not a government website; links to government portals are external.</p>
 
       <h2>Who is responsible for website data?</h2>
@@ -23,6 +23,16 @@ export default function PrivacyPolicyPage() {
         <li>Cookie or similar identifiers, where enabled by site functionality, analytics, or advertising providers.</li>
       </ul>
       <p>We aim to request only information reasonably needed for the feature or inquiry. Do not send Aadhaar numbers, OTPs, passwords, UPI PINs, bank credentials, or sensitive identity documents through general website forms, chat, email, or phone. Use an authorized official service flow only where the relevant service specifically requires it.</p>
+
+      <h2>Data categories and purpose-specific use</h2>
+      <p>The information requested depends on the feature you choose. We do not require a website account merely to read public recruitment notices.</p>
+      <ul>
+        <li><strong>Privacy and contact requests:</strong> name (optional), email or mobile number, request category and the details you choose to provide. Used only to verify, respond to and document your request.</li>
+        <li><strong>Appointment/token services:</strong> contact and appointment details you submit, used to schedule, administer and communicate about that appointment.</li>
+        <li><strong>Security and diagnostics:</strong> IP address, timestamps, device/browser information and request logs, used to secure the service, investigate abuse and maintain reliability.</li>
+        <li><strong>Recruitment notices:</strong> public notice information from official sources, such as notice text, recruitment dates, age limits, fees and qualifications. These are public institutional records; we do not need applicants' Aadhaar, bank details, passwords or application credentials to publish a notice.</li>
+        <li><strong>Analytics/advertising:</strong> cookie or online identifiers may be processed only where the relevant tools are enabled and applicable consent/choice requirements have been met.</li>
+      </ul>
 
       <h2>Purposes of processing</h2>
       <ul>
@@ -39,15 +49,18 @@ export default function PrivacyPolicyPage() {
       <h2>Sharing and service providers</h2>
       <p>Personal data may be processed by website hosting, database, security, analytics, advertising, email, or other technical providers when needed for the purposes described above. We do not claim that no third-party processing occurs. Data may also be disclosed when required by applicable law. External government/service portals are governed by their own notices and practices.</p>
 
+      <h2>Lawful basis, choices and withdrawal</h2>
+      <p>Where processing is based on consent, we will seek a clear, specific and informed choice for the stated purpose and provide a way to withdraw it. Withdrawal will be made available through the same channel or a comparably easy channel and will not affect processing already lawfully carried out. Where processing is necessary for a service you request or to meet a legal obligation, we will explain that purpose and retain only what is required. Do not submit another person's personal data unless you are authorised to do so.</p>
+
       <h2>Retention and security</h2>
-      <p>We retain personal data only for as long as reasonably needed for the relevant purpose, request handling, security, or applicable legal requirements. Retention periods may differ by record type. Reasonable technical and organisational safeguards are used; however, no internet transmission or storage method can be guaranteed absolutely secure.</p>
+      <p>We retain personal data only for the period reasonably necessary for the stated purpose, to handle a request, maintain security, or comply with law. We periodically review retention and securely erase or de-identify data when it is no longer required, unless a legal hold or statutory recordkeeping duty applies. Recruitment notice content sourced from official public websites is kept separately from personal contact/request data. Reasonable technical and organisational safeguards are used; however, no internet transmission or storage method can be guaranteed absolutely secure.</p>
 
       <h2>Your privacy rights and how to submit a request</h2>
       <p>Subject to applicable law and verification, you may request information about personal data processed by us, correction or updating, deletion where applicable, or raise a grievance about its handling. You may also withdraw consent for processing based on consent; withdrawal does not affect processing already carried out lawfully, and some records may need to be retained under law.</p>
       <p>Use our <Link href="/privacy/data-deletion">Personal Data Request form</Link> to request access/correction or deletion. Do not include sensitive identifiers in the request. We may contact you to verify identity and will review the request before taking action; submitting the form does not trigger automatic deletion.</p>
 
       <h2>Grievance redressal and privacy contact</h2>
-      <p>For privacy questions or grievances, contact the website operator at <a href="mailto:support@cscskb.online">support@cscskb.online</a> or call <a href="tel:+918937887070">+91 89378 87070</a>. Please describe the issue and the relevant website feature without sending sensitive personal data. We will acknowledge and address grievances within a reasonable period, subject to verification and applicable law. This contact is the website’s privacy/grievance contact; we do not represent it as a formally appointed Data Protection Officer.</p>
+      <p>For privacy questions or grievances, contact the website operator at <a href="mailto:support@cscskb.online">support@cscskb.online</a> or call <a href="tel:+918937887070">+91 89378 87070</a>. Please describe the issue and the relevant website feature without sending sensitive personal data. We aim to acknowledge privacy grievances within 7 working days and resolve them within 30 days, subject to identity verification, complexity and applicable law. This contact is the website’s privacy/grievance contact; we do not represent it as a formally appointed Data Protection Officer.</p>
 
       <h2>Children</h2>
       <p>Website features are not intended to knowingly collect children’s personal data without the legally required conditions and safeguards. If you believe a child’s personal data was submitted improperly, contact us using the details above so we can review it.</p>
