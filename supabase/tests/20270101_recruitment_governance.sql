@@ -63,7 +63,7 @@ end $$;
 -- 3. Authorized reviewer approves; this is NOT publication.
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000141","app_metadata":{"recruitment_role":"reviewer"}}',true);
 select public.recruitment_approve_candidate(
-  (select id from public.recruitment_candidates where event_fingerprint='pr141-test-fingerprint-141'),
+  current_setting('pr141.candidate_id')::uuid,
   'synthetic initial approval'
 ) as approved_record_id \gset
 select set_config('pr141.approved_record_id', :'approved_record_id', true);
