@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "supabase-governance/**"
+      - "supabase/migrations/20270101_001_recruitment_governance.sql"
       - "supabase/tests/**"
       - ".github/workflows/recruitment-governance.yml"
   workflow_dispatch:
@@ -24,6 +25,16 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: 2.84.2
+
+      - name: Verify production and isolated governance migration parity
+        run: |
+          set -eu
+          production="supabase/migrations/20270101_001_recruitment_governance.sql"
+          isolated="supabase-governance/supabase/migrations/20270101000200_recruitment_governance.sql"
+          production_hash="$(sha256sum "$production" | awk '{print $1}')"
+          isolated_hash="$(sha256sum "$isolated" | awk '{print $1}')"
+          printf 'production SHA-256: %s\nisolated  SHA-256: %s\n' "$production_hash" "$isolated_hash"
+          test "$production_hash" = "$isolated_hash"
 
       - name: Start isolated local Supabase database
         working-directory: supabase-governance
