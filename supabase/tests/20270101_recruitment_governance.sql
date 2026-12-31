@@ -39,6 +39,11 @@ begin
   end if;
 end $$;
 
+-- Resolve the synthetic candidate ID before switching to restricted API roles.
+select id as candidate_id from public.recruitment_candidates
+ where event_fingerprint='pr141-test-fingerprint-141' \gset
+select set_config('pr141.candidate_id', :'candidate_id', true);
+
 -- 2. Unprivileged reviewer claim must be rejected.
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000141","app_metadata":{"recruitment_role":"viewer"}}',true);
@@ -46,7 +51,7 @@ do $$
 begin
   begin
     perform public.recruitment_approve_candidate(
-      (select id from public.recruitment_candidates where event_fingerprint='pr141-test-fingerprint-141'),
+      current_setting('pr141.candidate_id')::uuid,
       'synthetic unauthorized attempt'
     );
     raise exception 'FAIL: unauthorized reviewer was accepted';
