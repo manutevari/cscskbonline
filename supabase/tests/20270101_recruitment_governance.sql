@@ -75,8 +75,21 @@ begin
   end if;
 end $$;
 
--- 4. Verified record cannot be modified by service_role; revisions require reviewer RPC.
+-- Seed a synthetic revision as the migration owner so append-only UPDATE/DELETE
+-- guards are exercised against an existing row (zero-row UPDATE is not a test).
 reset role;
+insert into public.recruitment_revisions(
+  record_id,revision_number,candidate_id,previous_values,new_values,
+  change_reason,evidence,reviewer_id
+) values (
+  current_setting('pr141.approved_record_id')::uuid,2,
+  current_setting('pr141.candidate_id')::uuid,
+  '{"revision":1}','{"revision":2}',
+  'synthetic regression fixture','{"source":"test"}',
+  '00000000-0000-0000-0000-000000000141'
+);
+
+-- 4. Verified record cannot be modified or deleted by service_role.
 set local role service_role;
 do $$
 begin
@@ -87,10 +100,17 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $$;
+  begin
+    delete from public.recruitment_records
+     where id=current_setting('pr141.approved_record_id')::uuid;
+    raise exception 'FAIL: service_role deleted approved record';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $;
 
 -- 5. Append-only revision history blocks update/delete.
-do $$
+do $
 begin
   begin
     update public.recruitment_revisions set change_reason='tampered'
@@ -99,7 +119,14 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $$;
+  begin
+    delete from public.recruitment_revisions
+     where record_id=current_setting('pr141.approved_record_id')::uuid;
+    raise exception 'FAIL: revision history was deletable';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $;
 
 reset role;
 rollback;
