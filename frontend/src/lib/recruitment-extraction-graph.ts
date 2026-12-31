@@ -325,7 +325,7 @@ export async function runRecruitmentExtractionGraph(
     deterministicDates,
     apiKey,
     model,
-    attempt: 1,
+    attempt: 0,
     rawContent: "",
     mergedDates: { ...deterministicDates },
     failed: false,
