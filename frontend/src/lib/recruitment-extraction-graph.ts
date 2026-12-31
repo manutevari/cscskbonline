@@ -4,8 +4,8 @@ import {
   RecruitmentDateExtractionSchema,
   validateEvidence,
   type RecruitmentDateExtraction,
-} from "./recruitment-date-schema";
-import { auditRecruitmentParsing, type RecruitmentParsingStage } from "./recruitment-parsing-audit";
+} from "./recruitment-date-schema.ts";
+import { auditRecruitmentParsing, type RecruitmentParsingStage } from "./recruitment-parsing-audit.ts";
 
 type DateMap = Record<string, string | null>;
 type GraphState = {
@@ -21,6 +21,7 @@ type GraphState = {
   failed: boolean;
   stage: RecruitmentParsingStage;
   errorCode: string;
+  retryAfterMs: number;
 };
 
 const State = Annotation.Root({
@@ -36,9 +37,12 @@ const State = Annotation.Root({
   failed: Annotation<boolean>,
   stage: Annotation<RecruitmentParsingStage>,
   errorCode: Annotation<string>,
+  retryAfterMs: Annotation<number>,
 });
 
 export function parseRecruitmentModelJson(content: string): unknown {
+  if (typeof content !== "string") throw new Error("PROVIDER_RESPONSE_INVALID");
+  if (content.length > 20000) throw new Error("JSON_TOO_LARGE");
   const trimmed = content.trim();
   if (!trimmed) throw new Error("JSON_EMPTY");
   const unfenced = trimmed
@@ -63,6 +67,7 @@ export function parseRecruitmentModelJson(content: string): unknown {
 
 const requestNode = async (state: GraphState) => {
   const attempt = state.attempt + 1;
+  if (state.retryAfterMs > 0) await new Promise(resolve => setTimeout(resolve, state.retryAfterMs));
   try {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -93,7 +98,13 @@ const requestNode = async (state: GraphState) => {
       signal: AbortSignal.timeout(7000),
     });
     if (!response.ok) {
-      return { attempt, failed: true, stage: "provider" as const, errorCode: "PROVIDER_HTTP_ERROR" };
+      const retryAfter = response.headers?.get("retry-after");
+      const seconds = retryAfter ? Number(retryAfter) : NaN;
+      const retryAfterMs = Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : 0;
+      const retryable = (response.status >= 500 && response.status <= 599) || (response.status === 429 && retryAfterMs <= 2000);
+      return { attempt, failed: retryable, stage: "provider" as const,
+        errorCode: response.status === 429 ? "PROVIDER_RATE_LIMITED" : `PROVIDER_HTTP_${response.status}`,
+        retryAfterMs: response.status === 429 ? retryAfterMs : 0 };
     }
     const payload: unknown = await response.json();
     const content = (payload as { choices?: Array<{ message?: { content?: unknown } }> })
@@ -101,14 +112,15 @@ const requestNode = async (state: GraphState) => {
     if (typeof content !== "string" || !content.trim()) {
       return { attempt, failed: true, stage: "provider" as const, errorCode: "PROVIDER_EMPTY_CONTENT" };
     }
-    return { attempt, rawContent: content, failed: false, errorCode: "" };
+    return { attempt, rawContent: content, failed: false, errorCode: "", retryAfterMs: 0 };
   } catch (error) {
     const timeout = error instanceof Error && error.name === "TimeoutError";
     return {
       attempt,
       failed: true,
       stage: "provider" as const,
-      errorCode: timeout ? "PROVIDER_TIMEOUT" : "PROVIDER_HTTP_ERROR",
+      errorCode: timeout ? "PROVIDER_TIMEOUT" : "PROVIDER_NETWORK_ERROR",
+      retryAfterMs: 0,
     };
   }
 };
@@ -125,7 +137,7 @@ const parseNode = (state: GraphState) => {
     return {
       failed: true,
       stage: "json_parse" as const,
-      errorCode: error instanceof Error && error.message === "JSON_EMPTY" ? "JSON_EMPTY" : "JSON_INVALID",
+      errorCode: error instanceof Error && ["JSON_EMPTY","JSON_TOO_LARGE","PROVIDER_RESPONSE_INVALID"].includes(error.message) ? error.message : "JSON_INVALID",
     };
   }
 };
@@ -148,6 +160,8 @@ const evidenceNode = (state: GraphState) => {
     return { failed: true, stage: "evidence_validation" as const, errorCode: "EVIDENCE_REJECTED" };
   }
   const validated = validateEvidence(state.extraction, state.sourceText);
+  const rejected = DATE_FIELDS.some(field => Boolean(state.extraction?.dates[field]) && !validated.dates[field]);
+  if (rejected) auditRecruitmentParsing({ event: "fallback", stage: "evidence_validation", attempt: state.attempt, code: "EVIDENCE_REJECTED" });
   return {
     extraction: validated,
     failed: false,
@@ -230,6 +244,7 @@ export async function runRecruitmentExtractionGraph(
     failed: false,
     stage: "provider",
     errorCode: "",
+    retryAfterMs: 0,
   });
 
   if (result.failed) {
@@ -244,7 +259,7 @@ export async function runRecruitmentExtractionGraph(
       event: "success",
       stage: "evidence_validation",
       attempt: result.attempt,
-      code: "UNKNOWN",
+      code: "SUCCESS",
     });
   }
   return result.mergedDates || deterministicDates;

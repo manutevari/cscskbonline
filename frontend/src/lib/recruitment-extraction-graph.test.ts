@@ -1,11 +1,12 @@
 import test from "node:test";
+import { shouldProtectVerifiedRecord, buildExtractedCandidateDates } from "./recruitment-persistence-policy.ts";
 import assert from "node:assert/strict";
 import {
   RecruitmentDateExtractionSchema,
   validateEvidence,
   type RecruitmentDateExtraction,
-} from "./recruitment-date-schema";
-import { parseRecruitmentModelJson } from "./recruitment-extraction-graph";
+} from "./recruitment-date-schema.ts";
+import { parseRecruitmentModelJson } from "./recruitment-extraction-graph.ts";
 
 function fixture(): RecruitmentDateExtraction {
   const emptyEvidence = { excerpt: "", confidence: 0 };
@@ -100,7 +101,7 @@ test("provider exceptions are bounded to two attempts and preserve deterministic
     return mockProviderFailure()(...args);
   };
   try {
-    const { runRecruitmentExtractionGraph } = await import("./recruitment-extraction-graph");
+    const { runRecruitmentExtractionGraph } = await import("./recruitment-extraction-graph.ts");
     const result = await runRecruitmentExtractionGraph(
       "Official recruitment notice. Application dates are listed in this source text for retry testing.",
       deterministicFallback,
@@ -139,7 +140,7 @@ test("provider exception followed by valid response succeeds on the second bound
     } as Response;
   };
   try {
-    const { runRecruitmentExtractionGraph } = await import("./recruitment-extraction-graph");
+    const { runRecruitmentExtractionGraph } = await import("./recruitment-extraction-graph.ts");
     const source = "Official notice: Last date to apply: 31 January 2027. Full details and instructions are provided here.";
     const result = await runRecruitmentExtractionGraph(source, {
       ...deterministicFallback,
@@ -154,4 +155,18 @@ test("provider exception followed by valid response succeeds on the second bound
     if (originalModel === undefined) delete process.env.RECRUITMENT_LLM_MODEL;
     else process.env.RECRUITMENT_LLM_MODEL = originalModel;
   }
+});
+
+test("verified records are protected from changed extraction", () => {
+  assert.equal(shouldProtectVerifiedRecord({id:"v1",verification_status:"verified",content_hash:"old"}, "new"), true);
+});
+test("same-content verified records are not treated as revisions", () => {
+  assert.equal(shouldProtectVerifiedRecord({id:"v1",verification_status:"verified",content_hash:"same"}, "same"), false);
+});
+test("extracted dates are isolated as a candidate payload", () => {
+  assert.deepEqual(buildExtractedCandidateDates({formStartDate:"01 February 2027",lastDate:"28 February 2027",correctionDate:null,examDate:null,admitCardDate:null,resultDate:null}, x=>x||null), {start:"01 February 2027",last:"28 February 2027"});
+});
+test("parser rejects invalid runtime types and oversized payloads", () => {
+  assert.throws(()=>parseRecruitmentModelJson(null as unknown as string), /PROVIDER_RESPONSE_INVALID/);
+  assert.throws(()=>parseRecruitmentModelJson("x".repeat(20001)), /JSON_TOO_LARGE/);
 });
