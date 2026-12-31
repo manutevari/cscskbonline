@@ -7,6 +7,7 @@ import {
   type RecruitmentDateExtraction,
 } from "./recruitment-date-schema.ts";
 import { parseRecruitmentModelJson } from "./recruitment-extraction-graph.ts";
+import { extractRecruitmentEligibility } from "./recruitment-eligibility-extraction.ts";
 
 function fixture(): RecruitmentDateExtraction {
   const emptyEvidence = { excerpt: "", confidence: 0 };
@@ -169,4 +170,28 @@ test("extracted dates are isolated as a candidate payload", () => {
 test("parser rejects invalid runtime types and oversized payloads", () => {
   assert.throws(()=>parseRecruitmentModelJson(null as unknown as string), /PROVIDER_RESPONSE_INVALID/);
   assert.throws(()=>parseRecruitmentModelJson("x".repeat(20001)), /JSON_TOO_LARGE/);
+});
+
+
+test("eligibility extraction captures label-anchored age, fee and qualification with evidence", async () => {
+  const { extractRecruitmentEligibility } = await import("./recruitment-eligibility-extraction.ts");
+  const source = [
+    "Official recruitment notification",
+    "Age Limit: 18 to 27 years as on 01.01.2027",
+    "Application Fee: General/OBC Rs. 100; SC/ST Rs. 0",
+    "Educational Qualification: Bachelor degree from a recognised university",
+  ].join("\n");
+  const result = extractRecruitmentEligibility(source);
+  assert.match(result.age || "", /18 to 27 years/);
+  assert.match(result.fee || "", /Rs\. 100/);
+  assert.match(result.qual || "", /Bachelor degree/);
+  assert.ok(result.evidence.age?.includes("Age Limit"));
+  assert.ok(result.evidence.fee?.includes("Application Fee"));
+  assert.ok(result.evidence.qual?.includes("Educational Qualification"));
+});
+
+test("eligibility extraction leaves absent fields null and does not invent values", async () => {
+  const { extractRecruitmentEligibility } = await import("./recruitment-eligibility-extraction.ts");
+  const result = extractRecruitmentEligibility("Official recruitment notice. Application schedule will be announced later.");
+  assert.deepEqual(result, { age: null, fee: null, qual: null, evidence: { age: null, fee: null, qual: null } });
 });
