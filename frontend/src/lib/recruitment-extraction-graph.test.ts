@@ -7,6 +7,35 @@ import {
 import { parseRecruitmentModelJson } from "./recruitment-extraction-graph";
 
 const fields = ["formStartDate", "lastDate", "correctionDate", "examDate", "admitCardDate", "resultDate"] as const;
+function fixture(): RecruitmentDateExtraction {
+  const emptyEvidence = { excerpt: "", confidence: 0 };
+  return {
+    dates: {
+      formStartDate: null,
+      lastDate: "31 January 2027",
+      correctionDate: null,
+      examDate: null,
+      admitCardDate: null,
+      resultDate: null,
+    },
+    evidence: {
+      formStartDate: emptyEvidence,
+      lastDate: { excerpt: "Last date to apply: 31 January 2027", confidence: 0.9 },
+      correctionDate: emptyEvidence,
+      examDate: emptyEvidence,
+      admitCardDate: emptyEvidence,
+      resultDate: emptyEvidence,
+    },
+  };
+}mport test from "node:test";
+import assert from "node:assert/strict";
+import {
+  RecruitmentDateExtractionSchema,
+  validateEvidence,
+} from "./recruitment-date-schema";
+import { parseRecruitmentModelJson } from "./recruitment-extraction-graph";
+
+const fields = ["formStartDate", "lastDate", "correctionDate", "examDate", "admitCardDate", "resultDate"] as const;
 function fixture() {
   const dates = Object.fromEntries(fields.map((field) => [field, null])) as Record<(typeof fields)[number], string | null>;
   const evidence = Object.fromEntries(fields.map((field) => [field, { excerpt: "", confidence: 0 }]));
