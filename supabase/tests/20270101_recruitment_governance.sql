@@ -61,6 +61,7 @@ select public.recruitment_approve_candidate(
   (select id from public.recruitment_candidates where event_fingerprint='pr141-test-fingerprint-141'),
   'synthetic initial approval'
 ) as approved_record_id \gset
+select set_config('pr141.approved_record_id', :'approved_record_id', true);
 
 do $$
 begin
