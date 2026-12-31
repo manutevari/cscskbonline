@@ -107,10 +107,10 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $;
+end $$;
 
 -- 5. Append-only revision history blocks update/delete.
-do $
+do $$
 begin
   begin
     update public.recruitment_revisions set change_reason='tampered'
@@ -126,7 +126,7 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $;
+end $$;
 
 reset role;
 rollback;
