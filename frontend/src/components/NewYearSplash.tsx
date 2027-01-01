@@ -38,10 +38,10 @@ export default function NewYearSplash() {
         .new-year-splash {
           position: fixed; inset: 0; z-index: 99999; overflow: hidden;
           display: grid; place-items: center; pointer-events: none;
-          background: radial-gradient(ellipse at center, rgba(4, 10, 30, .72), rgba(4, 10, 30, .28) 58%, rgba(4, 10, 30, .12));
+          background: transparent;
           animation: newYearOverlayOut 30s ease-in forwards;
         }
-        .new-year-splash-content {
+        .new-year-splash-content { display: none;\n
           position: relative; z-index: 2; width: min(90vw, 900px); text-align: center;
           padding: 28px 20px; border: 1px solid rgba(255,215,90,.5); border-radius: 22px;
           background: rgba(5, 12, 35, .78); box-shadow: 0 0 55px rgba(255,190,40,.25);
