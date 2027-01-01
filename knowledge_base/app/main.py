@@ -13,6 +13,7 @@ from .service import ingest, retrieve, clients, pinecone_index, retry_vector_syn
 from .agent import agent
 from .agent_models import AgentRequest, AgentResponse
 from .recruitment_agent import build_recruitment_agent
+from .organization.contracts import AgentDirectoryResponse
 from langchain_core.messages import HumanMessage
 
 app = FastAPI(title="CSCSKB Knowledge Base API", version="0.1.0")
@@ -162,3 +163,25 @@ def review_document(document_id: str, request: ApprovalRequest):
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 }).eq("document_id", document_id).eq("chunk_index", chunk["chunk_index"]).execute()
     return {"document_id": document_id, "status": status}
+
+
+
+@app.get(
+    "/v1/organization/agents",
+    response_model=AgentDirectoryResponse,
+    dependencies=[Depends(require_token)],
+)
+def organization_agent_directory() -> AgentDirectoryResponse:
+    """Return registered agent roles and implementation state; not live health."""
+    from .organization.registry import list_agents
+
+    agents = list_agents()
+    implemented = sum(agent.lifecycle.value == "implemented" for agent in agents)
+    planned = sum(agent.lifecycle.value == "planned" for agent in agents)
+    return AgentDirectoryResponse(
+        agents=agents,
+        total=len(agents),
+        implemented=implemented,
+        planned=planned,
+        note="Registry lifecycle is not a runtime health signal. Planned agents are not executable.",
+    )
