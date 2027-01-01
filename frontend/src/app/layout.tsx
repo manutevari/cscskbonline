@@ -6,6 +6,7 @@ import GlobalAssistants from "@/components/GlobalAssistants";
 import DocumentToolsShortcut from "@/components/DocumentToolsShortcut";
 import NewYearSplash from "@/components/NewYearSplash";
 import NewYearMarquee from "@/components/NewYearMarquee";
+import NewYearMarquee from "@/components/NewYearMarquee";
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -67,6 +68,7 @@ export default function RootLayout({
       </head>
       <body>
         <NewYearSplash />
+        <NewYearMarquee />
         <Script
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9259849546872526"
           strategy="afterInteractive"
