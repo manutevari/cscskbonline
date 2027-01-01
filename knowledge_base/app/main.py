@@ -14,6 +14,7 @@ from .agent import agent
 from .agent_models import AgentRequest, AgentResponse
 from .recruitment_agent import build_recruitment_agent
 from .organization.contracts import AgentDirectoryResponse
+from .organization.workflow import (OrganizationWorkflowRequest, OrganizationWorkflowResponse, execute_organization_workflow)
 from langchain_core.messages import HumanMessage
 
 app = FastAPI(title="CSCSKB Knowledge Base API", version="0.1.0")
@@ -185,3 +186,16 @@ def organization_agent_directory() -> AgentDirectoryResponse:
         planned=planned,
         note="Registry lifecycle is not a runtime health signal. Planned agents are not executable.",
     )
+
+
+@app.post(
+    "/v1/organization/workflows/run",
+    response_model=OrganizationWorkflowResponse,
+    dependencies=[Depends(require_token)],
+)
+def run_organization_workflow(request: OrganizationWorkflowRequest) -> OrganizationWorkflowResponse:
+    """Run the supervised, fail-closed organizational workflow."""
+    try:
+        return execute_organization_workflow(request)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Organizational workflow is temporarily unavailable") from exc
