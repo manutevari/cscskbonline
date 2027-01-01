@@ -90,3 +90,8 @@ jobs:
               py_compile.compile(str(path), doraise=True)
           print(f"Compiled {len(files)} Python files")
           PY
+      - name: Install knowledge-base test dependencies
+        run: python -m pip install -e "./knowledge_base[test]"
+      - name: Run knowledge-base tests
+        working-directory: knowledge_base
+        run: python -m pytest -q
