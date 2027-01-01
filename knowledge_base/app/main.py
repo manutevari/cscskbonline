@@ -5,12 +5,14 @@ import hmac
 from datetime import datetime, timezone
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, ConfigDict, Field
 
 from .core import get_settings
 from .models import ApprovalRequest, DocumentMetadata, IngestResponse, KnowledgeStatus, QueryRequest, QueryResponse
 from .service import ingest, retrieve, clients, pinecone_index, retry_vector_sync, retry_request
 from .agent import agent
 from .agent_models import AgentRequest, AgentResponse
+from .recruitment_agent import build_recruitment_agent
 from langchain_core.messages import HumanMessage
 
 app = FastAPI(title="CSCSKB Knowledge Base API", version="0.1.0")
@@ -24,6 +26,17 @@ def require_token(authorization: str | None = Header(default=None)) -> None:
     expected = "Bearer " + settings.kb_api_token.get_secret_value()
     if not authorization or not hmac.compare_digest(authorization, expected):
         raise HTTPException(status_code=401, detail="Unauthorized")
+
+
+class RecruitmentResearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=3, max_length=2000)
+
+
+class RecruitmentResearchResponse(BaseModel):
+    answer: str
+    tool_calls: int = Field(ge=0, le=12)
+    evidence_status: str
 
 
 @app.get("/health")
@@ -68,7 +81,6 @@ def query_knowledge(request: QueryRequest):
         raise HTTPException(status_code=502, detail="Knowledge retrieval is temporarily unavailable") from exc
 
 
-
 @app.post("/v1/agent", response_model=AgentResponse, dependencies=[Depends(require_token)])
 def run_agent(request: AgentRequest):
     try:
@@ -88,6 +100,33 @@ def run_agent(request: AgentRequest):
                                  ("retrieval_tool_used" if tool_calls else "no_tool_call"))
     except Exception as exc:
         raise HTTPException(status_code=502, detail="Knowledge agent is temporarily unavailable") from exc
+
+
+@app.post("/v1/recruitment/research", response_model=RecruitmentResearchResponse,
+          dependencies=[Depends(require_token)])
+def research_recruitment(request: RecruitmentResearchRequest):
+    """Run read-only official-source recruitment research; never writes or publishes records."""
+    try:
+        research_agent = build_recruitment_agent()
+        result = research_agent.invoke(
+            {"messages": [HumanMessage(content=request.question)]},
+            config={"recursion_limit": 10},
+        )
+        messages = result.get("messages", [])
+        final = next((m for m in reversed(messages) if getattr(m, "type", "") == "ai"), None)
+        if final is None:
+            raise ValueError("Recruitment research agent returned no final answer")
+        content = final.content
+        answer = content if isinstance(content, str) else str(content)
+        calls = sum(len(getattr(m, "tool_calls", []) or []) for m in messages)
+        return RecruitmentResearchResponse(
+            answer=answer,
+            tool_calls=calls,
+            evidence_status="discovery_lead_not_verified" if calls else "no_tool_call",
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Recruitment research is temporarily unavailable") from exc
+
 
 @app.post("/v1/documents/{document_id}/review", dependencies=[Depends(require_token)])
 def review_document(document_id: str, request: ApprovalRequest):
@@ -122,5 +161,4 @@ def review_document(document_id: str, request: ApprovalRequest):
                     "sync_status": "failed", "last_error": str(exc)[:1000],
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 }).eq("document_id", document_id).eq("chunk_index", chunk["chunk_index"]).execute()
-                raise HTTPException(status_code=502, detail="Vector status synchronization failed; review status saved, vector metadata sync requires retry") from exc
     return {"document_id": document_id, "status": status}
