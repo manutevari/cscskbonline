@@ -1813,10 +1813,14 @@ footer {
 
 
 /* New Year greeting marquee below Scheme Information */
-.new-year-marquee{position:relative;z-index:20;opacity:1;width:100%;overflow:hidden;padding:12px 0;margin:0;color:#fff8d6;background:linear-gradient(90deg,#07152f,#7a1e55,#9b4b08,#07152f);border-top:1px solid rgba(255,220,120,.75);border-bottom:1px solid rgba(255,220,120,.75);box-shadow:0 0 22px rgba(255,190,55,.35)}
-.new-year-marquee-track{display:flex;width:max-content;align-items:center;animation:newYearMarqueeScroll 28s linear infinite}
+.new-year-marquee{position:relative;isolation:isolate;z-index:20;opacity:1;width:100%;overflow:hidden;padding:12px 0;margin:0;color:#fff8d6;background:linear-gradient(90deg,#07152f,#7a1e55,#9b4b08,#07152f);border-top:1px solid rgba(255,220,120,.75);border-bottom:1px solid rgba(255,220,120,.75);box-shadow:0 0 22px rgba(255,190,55,.35)}
+.new-year-marquee::before,.new-year-marquee::after{content:"";position:absolute;z-index:0;top:50%;width:clamp(74px,11vw,132px);height:clamp(74px,11vw,132px);border-radius:50%;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 0deg,transparent 0deg 7deg,rgba(255,211,79,.95) 7.5deg 8.5deg,transparent 9deg 18deg,rgba(255,100,80,.9) 18.5deg 19.5deg,transparent 20deg 30deg,rgba(90,220,255,.9) 30.5deg 31.5deg,transparent 32deg 45deg);mask-image:radial-gradient(circle,transparent 0 8%,#000 10% 48%,transparent 72%);animation:newYearFirework 2.8s ease-out infinite}
+.new-year-marquee::before{left:8px;transform:translateY(-50%);animation-delay:0s}
+.new-year-marquee::after{right:8px;transform:translateY(-50%);animation-delay:1.4s}
+.new-year-marquee-track{position:relative;z-index:1;display:flex;width:max-content;align-items:center;animation:newYearMarqueeScroll 28s linear infinite}
 .new-year-marquee-message{flex:0 0 auto;padding-right:3rem;white-space:nowrap;font-size:clamp(15px,2.2vw,22px);line-height:1.5;font-weight:900;letter-spacing:.035em;text-shadow:0 0 8px rgba(255,221,120,.95),0 0 18px rgba(255,145,35,.65)}
 .new-year-flash{display:inline-block;color:#fff;font-size:1.22em;text-shadow:0 0 8px #fff,0 0 18px #ffd34f,0 0 30px #ff6b00;animation:newYearFlash .85s ease-in-out infinite alternate}
 @keyframes newYearMarqueeScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @keyframes newYearFlash{from{opacity:.25;transform:scale(.92);color:#ffd34f}to{opacity:1;transform:scale(1.12);color:#fff}}
-@media(prefers-reduced-motion:reduce){.new-year-marquee-track,.new-year-flash{animation:none}}
+@keyframes newYearFirework{0%{opacity:0;scale:.15;filter:brightness(1)}12%{opacity:.95;scale:1;filter:brightness(1.7)}55%{opacity:.45;scale:1.18;filter:brightness(1.2)}100%{opacity:0;scale:1.35;filter:brightness(.8)}}
+@media(prefers-reduced-motion:reduce){.new-year-marquee-track,.new-year-flash,.new-year-marquee::before,.new-year-marquee::after{animation:none}}
