@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   frontend:
-    name: Frontend install, security audit, build and Document Tools E2E
+    name: Frontend install, security audit, build, Document Tools and Recruitment Dashboard E2E
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -58,6 +58,10 @@ jobs:
           exit 1
       - name: Document Tools browser regression suite
         run: node qa/document-tools.e2e.mjs
+        env:
+          BASE_URL: http://127.0.0.1:3000
+      - name: Recruitment Dashboard browser smoke suite
+        run: node qa/recruitment-dashboard.e2e.mjs
         env:
           BASE_URL: http://127.0.0.1:3000
       - name: Upload server logs on failure
