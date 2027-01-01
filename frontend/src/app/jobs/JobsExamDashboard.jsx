@@ -74,6 +74,32 @@ export default function JobsExamDashboard(){
  .exam-register .card>.table-toolbar[aria-label$="section controls"] .search,.exam-register .card>.table-toolbar[aria-label$="section controls"] .count,.exam-register .card>.table-toolbar[aria-label$="section controls"] .refreshmeta{grid-column:1}
  .exam-register .card>.scroll{max-height:none;overflow:visible}
 }
+
+/* Screenshot-aligned visual treatment: navy masthead, blue section hero, compact filter rail. */
+.exam-register{background:#eef3f9;color:#10213a;padding:0 0 28px}
+.exam-register>.wrap{max-width:100%;padding:0 24px}
+.exam-register .head{margin:0 -24px 18px;padding:13px 28px;background:#062b58;border-bottom:4px solid #0b63ce;min-height:76px}
+.exam-register .brand{font-size:24px;letter-spacing:-.03em;color:#fff}
+.exam-register .brand small{font-size:13px;color:#d5e5fa}
+.exam-register .title{font-size:27px;color:#fff;margin:0}
+.exam-register .subtitle{color:#d5e5fa}
+.exam-register .guide{border:0;border-radius:12px;background:linear-gradient(110deg,#074987,#0b65b9 65%,#12385f);color:#fff;margin-bottom:14px;padding:20px 24px;box-shadow:none}
+.exam-register .guide h2,.exam-register .guide p,.exam-register .guide h3,.exam-register .guide .guide-note{color:#fff}
+.exam-register .guide>p{max-width:1000px}
+.exam-register .guide-grid{display:none}
+.exam-register .guide .guide-note{background:#ffffff1c;border-left-color:#a9d3ff;margin-top:8px}
+.exam-register .card{border:1px solid #cbd8e8;border-radius:12px;box-shadow:0 4px 18px #18395b12;background:#fff}
+.exam-register .card>.toolbar{background:#fff;padding:12px 16px}
+.exam-register .tabs button.active{background:#075bd5}
+.exam-register .card>.table-toolbar[aria-label$="section controls"]{background:#f8fbff;border-right:1px solid #d7e2ef}
+.exam-register .card>.scroll{background:#fff}
+.exam-register .table{min-width:1250px}
+.exam-register .table th{background:#082f60}
+.exam-register .table td{font-size:12px}
+.exam-register .name{font-size:13px;color:#064da8}
+.exam-register .link{background:#075bd5;color:white;border-color:#075bd5}
+.exam-register .link.muted{background:#f3f5f8;color:#8290a3;border-color:#e3e8ef}
+@media(max-width:850px){.exam-register>.wrap{padding:0 12px}.exam-register .head{margin:0 -12px 14px;padding:12px 16px}.exam-register .guide{padding:16px}}
 </style>
  <div className="wrap"><header className="head"><div><div className="brand">CSC SKB ONLINE <small>CAREER DESK · JOBS & EXAMS</small></div><h1 className="title">Exam Register</h1><div className="subtitle">भर्ती और परीक्षाओं की साफ़ spreadsheet-style सूची</div></div></header>
  <section className="guide" aria-labelledby="career-guide-title">
