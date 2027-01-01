@@ -1,18 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 
 export default function NewYearMarquee() {
   const [active, setActive] = useState(false);
-  const pathname = usePathname();
 
   useEffect(() => {
     const now = new Date();
     setActive(now.getFullYear() === 2027 && now.getMonth() === 0 && now.getDate() <= 31);
   }, []);
 
-  if (!active || pathname === "/") return null;
+  if (!active) return null;
 
   const message = "✨ HAPPY NEW YEAR 2027 • नववर्ष की आपको हार्दिक शुभकामनाएँ • From Ankit Tiwari, CSC Center ✨";
 
