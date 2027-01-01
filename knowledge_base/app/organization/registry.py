@@ -13,7 +13,7 @@ AGENT_REGISTRY: tuple[AgentDefinition, ...] = (
         responsibilities=["Classify workflow intent", "Delegate authorized tasks", "Route results and exceptions"],
         capabilities=["workflow_planning", "conditional_routing", "task_aggregation"],
         permissions=["delegate_registered_tasks", "read_workflow_state"],
-        lifecycle=AgentLifecycle.PLANNED,
+        lifecycle=AgentLifecycle.IMPLEMENTED,
         human_approval_required_for=["policy_change", "record_publication", "analytics_publication"],
     ),
     AgentDefinition(
