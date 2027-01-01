@@ -40,9 +40,9 @@ function classifyRailwayNotice(url: string, title: string, text: string): { engi
   let source = "";
   try { source = decodeURIComponent(new URL(url).pathname).toLowerCase(); } catch { source = url.toLowerCase(); }
   const pathTitle = source + " " + title.toLowerCase();
-  if (/\\b(?:03[-/]je|rrb[-_/ ]?je|junior engineer)\\b/.test(pathTitle)) return { engineKey: "rrb-je", examName: "RRB JE" };
-  if (/\\b(?:01[-/]alp|rrb[-_/ ]?alp|assistant loco pilot)\\b/.test(pathTitle)) return { engineKey: "rrb-alp", examName: "RRB ALP" };
-  if (/\\b(?:ntpc|non[- ]technical popular categories)\\b/.test(pathTitle + " " + text.slice(0, 5000).toLowerCase())) return { engineKey: "rrb-ntpc", examName: "RRB NTPC" };
+  if (/\b(?:03[-/]je|rrb[-_/ ]?je|junior engineer)\b/.test(pathTitle)) return { engineKey: "rrb-je", examName: "RRB JE" };
+  if (/\b(?:01[-/]alp|rrb[-_/ ]?alp|assistant loco pilot)\b/.test(pathTitle)) return { engineKey: "rrb-alp", examName: "RRB ALP" };
+  if (/\b(?:ntpc|non[- ]technical popular categories)\b/.test(pathTitle + " " + text.slice(0, 5000).toLowerCase())) return { engineKey: "rrb-ntpc", examName: "RRB NTPC" };
   return null;
 }
 function cleanDate(value: string | null | undefined): string | null {
@@ -86,14 +86,30 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
       const existingRows = await rest("recruitment_documents?source_url=eq." + encodeURIComponent(notice.url) + "&select=id,verification_status,content_hash,candidate_dates,exam_key,cycle_key,category,published_at,notice_number&limit=1", "GET");
       const existing = Array.isArray(existingRows) ? existingRows[0] : null;
       const unchangedVerified = existing?.verification_status === "verified" && existing?.content_hash === contentHash;
-      const nextVerificationStatus = unchangedVerified ? "verified" : "pending_review";
+      const nextVerificationStatus = unchangedVerified && Object.values(existing?.candidate_dates || {}).every((v: any) => v && typeof v === "object" && v.status === "verified") ? "verified" : "pending_review";
       const extractedCandidateDates = Object.fromEntries([
         ["start", extracted.formStartDate], ["last", extracted.lastDate],
         ["correction", extracted.correctionDate], ["examDate", extracted.examDate],
         ["admit", extracted.admitCardDate], ["result", extracted.resultDate],
       ].map(([key, value]) => [key, cleanDate(value as string | null | undefined)]).filter(([, value]) => value !== null));
       // A scan with no date extraction must not erase dates already captured from a notice.
-      const candidateDates = { ...(existing?.candidate_dates || {}), ...extractedCandidateDates };
+      const priorCandidateDates = existing?.candidate_dates && typeof existing.candidate_dates === "object" ? existing.candidate_dates : {};
+      const candidateDates: Record<string, any> = { ...priorCandidateDates };
+      const rawSourceScore = Number(notice.sourceScore);
+      const sourceScorePercent = Number.isFinite(rawSourceScore) ? Math.max(0, Math.min(100, rawSourceScore <= 1 ? rawSourceScore * 100 : rawSourceScore)) : 50;
+      const signalBoost = Math.min(15, (notice.signals || []).length * 3);
+      const confidenceScore = Math.round(Math.min(100, sourceScorePercent * 0.85 + signalBoost));
+      for (const [field, machineDate] of Object.entries(extractedCandidateDates)) {
+        const prior = candidateDates[field];
+        // Preserve field-level human verification across scans; machine extraction cannot overwrite it.
+        if (prior && typeof prior === "object" && prior.status === "verified" && typeof prior.date === "string") {
+          if (prior.date !== machineDate) {
+            candidateDates[field] = { ...prior, conflictDetected: true, machineCandidateDate: machineDate, reviewRequired: true };
+          }
+        } else {
+          candidateDates[field] = { date: machineDate, status: "pending_review", confidenceScore, sourceUrl: notice.url, extractedAt: notice.retrievedAt };
+        }
+      }
       const categoryByEngine: Record<string,string> = {
         "ssc-cgl":"SSC","ssc-chsl":"SSC","ssc-mts":"SSC","ssc-gd":"SSC","ssc-cpo":"SSC","ssc-steno":"SSC",
         "rrb-ntpc":"Railway","rrb-je":"Railway","rrb-alp":"Railway","rrb-group-d":"Railway","rrb-alp-tech":"Railway",
@@ -103,7 +119,7 @@ export async function persistRecruitmentRun(notices: NoticeEvidence[]) {
         "army-agniveer-tes":"Defence","navy-agniveer":"Defence","airforce-agniveer":"Defence","nda-cds":"Defence",
         "neet-jee-cuet":"Entrance","nvs-jnvst":"Entrance","school-boards":"School","ccc-cpct-rscit":"Computer","court-recruitment":"Courts"
       };
-      const titleYear = notice.title.match(/\\b(20[0-3]\\d)\\b/);
+      const titleYear = notice.title.match(/\b(20[0-3]\d)\b/);
       const derivedCycleKey = titleYear ? `${resolvedEngineKey}-${titleYear[1]}` : null;
       const documentRows = await rest(
         "recruitment_documents?on_conflict=source_url",

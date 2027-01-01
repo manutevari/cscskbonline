@@ -48,37 +48,49 @@ export async function POST(request: NextRequest) {
     if (!Object.keys(fields).length) return NextResponse.json({ error: "At least one verified date field is required." }, { status: 400 });
     const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation" };
     const root = base.replace(/\/$/, "") + "/rest/v1";
-    const lookup = await fetch(`${root}/recruitment_documents?id=eq.${encodeURIComponent(documentId)}&select=id,source_url,source_domain,organization,candidate_dates`, { headers, cache: "no-store" });
+    const lookup = await fetch(`${root}/recruitment_documents?id=eq.${encodeURIComponent(documentId)}&select=id,source_url,source_domain,organization,candidate_dates,raw_text`, { headers, cache: "no-store" });
     if (!lookup.ok) throw new Error("Could not load the discovery record.");
     const found = await lookup.json();
     const record = Array.isArray(found) ? found[0] : null;
     if (!record || !official(record.source_url)) return NextResponse.json({ error: "Discovery record not found or source is not on the official-domain allowlist." }, { status: 404 });
     if (evidenceUrl !== record.source_url) return NextResponse.json({ error: "Evidence URL must exactly match the discovery record source URL." }, { status: 400 });
-    const candidateDates = { ...(record.candidate_dates || {}), ...fields };
-    const evidenceUpdate = await fetch(`${root}/recruitment_evidence?document_id=eq.${encodeURIComponent(documentId)}&source_url=eq.${encodeURIComponent(record.source_url)}`, {
-      method: "PATCH", headers,
-      body: JSON.stringify({ evidence_status: "officially_confirmed", metadata: { reviewedBy: actor.id, reviewEvidenceUrl: evidenceUrl, reviewedAt: new Date().toISOString() } }),
-      cache: "no-store"
-    });
-    if (!evidenceUpdate.ok) throw new Error("Could not update the matching official evidence record.");
-    const evidenceRows = await evidenceUpdate.json();
-    if (!Array.isArray(evidenceRows) || evidenceRows.length === 0) throw new Error("No matching evidence record exists; the discovery record remains pending review.");
-    const update = await fetch(`${root}/recruitment_documents?id=eq.${encodeURIComponent(documentId)}`, {
-      method: "PATCH", headers,
-      body: JSON.stringify({ candidate_dates: candidateDates, verification_status: "verified", verified_at: new Date().toISOString(), verified_by: actor.id, updated_at: new Date().toISOString() }),
-      cache: "no-store"
-    });
-    if (!update.ok) {
-      await fetch(`${root}/recruitment_evidence?document_id=eq.${encodeURIComponent(documentId)}&source_url=eq.${encodeURIComponent(record.source_url)}`, {
-        method: "PATCH", headers,
-        body: JSON.stringify({ evidence_status: "pending_review", metadata: { reviewRollbackAt: new Date().toISOString(), reviewRollbackReason: "document_update_failed" } }),
-        cache: "no-store"
-      });
-      throw new Error("Could not update the verified recruitment record; evidence was returned to pending review.");
+    const priorDates = record.candidate_dates && typeof record.candidate_dates === "object" ? record.candidate_dates : {};
+    const candidateDates: Record<string, any> = { ...priorDates };
+    const rawText = typeof record.raw_text === "string" ? record.raw_text : "";
+    const reviewTimestamp = new Date().toISOString();
+    const confidenceScores: Record<string, number> = {};
+    for (const [name, date] of Object.entries(fields)) {
+      const evidenceMatch = rawText.includes(date) || rawText.includes(date.split("-").reverse().join("/"));
+      // Confidence reflects source and text evidence; it never auto-verifies a field.
+      const score = Math.min(100, 75 + (evidenceMatch ? 20 : 0) + (official(evidenceUrl) ? 5 : 0));
+      confidenceScores[name] = score;
+      const at = rawText.indexOf(date);
+      candidateDates[name] = {
+        date, status: "verified", confidenceScore: score, sourceUrl: evidenceUrl,
+        evidenceSnippet: evidenceMatch ? rawText.slice(Math.max(0, at - 100), at + date.length + 100) : "",
+        reviewedBy: actor.id, reviewedAt: reviewTimestamp
+      };
     }
+    const allFieldsVerified = FIELDS.every(name => {
+      const value = candidateDates[name];
+      return value && typeof value === "object" && value.status === "verified" && validDate(value.date);
+    });
+    const rpc = await fetch(`${root}/rpc/review_recruitment_dates_atomic`, {
+      method: "POST", headers,
+      body: JSON.stringify({
+        p_document_id: documentId, p_source_url: record.source_url,
+        p_candidate_dates: candidateDates,
+        p_verification_status: allFieldsVerified ? "verified" : "pending_review",
+        p_verified_at: allFieldsVerified ? reviewTimestamp : null,
+        p_verified_by: allFieldsVerified ? actor.id : null,
+        p_review_metadata: { reviewedBy: actor.id, reviewEvidenceUrl: evidenceUrl, reviewedAt: reviewTimestamp }
+      }),
+      cache: "no-store"
+    });
+    if (!rpc.ok) throw new Error("Atomic review transaction failed (HTTP " + rpc.status + ").");
     return NextResponse.json({
-      verified: true, exam: record.organization, fields, evidenceUrl,
-      message: "Verified dates are now eligible for the public Exam Register feed."
+      verified: true, exam: record.organization, fields, confidenceScores, recordFullyVerified: allFieldsVerified, evidenceUrl,
+      message: allFieldsVerified ? "All date fields are human verified and eligible for the public Exam Register feed." : "Submitted date fields are human verified. Remaining date fields stay pending review."
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Verification failed." }, { status: 503 });
