@@ -11,7 +11,7 @@ def test_registry_distinguishes_implemented_from_planned_agents():
     agents = {agent.agent_id: agent for agent in list_agents()}
     assert agents["knowledge_assistant"].lifecycle == "implemented"
     assert agents["recruitment_research_agent"].lifecycle == "implemented"
-    assert agents["master_supervisor"].lifecycle == "planned"
+    assert agents["master_supervisor"].lifecycle == "implemented"
     assert agents["analytics_agent"].lifecycle == "planned"
 
 
