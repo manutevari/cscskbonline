@@ -4,6 +4,7 @@ import Script from "next/script";
 import "./globals.css";
 import GlobalAssistants from "@/components/GlobalAssistants";
 import DocumentToolsShortcut from "@/components/DocumentToolsShortcut";
+import NewYearSplash from "@/components/NewYearSplash";
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -64,6 +65,7 @@ export default function RootLayout({
         <meta name="google-adsense-account" content="ca-pub-9259849546872526" />
       </head>
       <body>
+        <NewYearSplash />
         <Script
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9259849546872526"
           strategy="afterInteractive"
