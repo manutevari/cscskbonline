@@ -2,6 +2,7 @@
 
 import MarketingDashboard from "./marketing/page";
 import React, { useState, useEffect, useRef } from "react";
+import NewYearMarquee from "@/components/NewYearMarquee";
 
 const UPDATES = [];
 
@@ -245,6 +246,7 @@ export default function Home() {
           View All →
         </a>
       </div>
+      <NewYearMarquee />
 
       <main id="main-content" tabIndex={-1}><div className="container">
 
