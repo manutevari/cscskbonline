@@ -16,8 +16,8 @@ export default function NewYearMarquee() {
 
   return (
     <div className="new-year-marquee" role="region" aria-label="New Year 2027 greetings">
-      <div className="new-year-side-fireworks" aria-hidden="true">
-        {Array.from({ length: 7 }, (_, i) => <span className="new-year-rocket" key={i}><i className="new-year-rocket-trail" /><i className="new-year-rocket-burst" /></span>)}
+      <div className="new-year-fireworks-overlay" aria-hidden="true">
+        {Array.from({ length: 24 }, (_, i) => <span className="new-year-spark-burst" key={i}><i /><i /><i /><i /><i /><i /><i /><i /><b /><b /><b /></span>)}
       </div>
       <div className="new-year-marquee-track" aria-hidden="true">
         {[0, 1, 2, 3].map((item) => (
