@@ -60,13 +60,14 @@ def build_organization_workflow(
         }
         agent_id, manager_id = mapping[state["task_type"]]
         agent = get_agent(agent_id)
-        if agent is None or agent.lifecycle.value != "implemented":
+        if agent is None or agent.lifecycle.value != "implemented" or state["task_type"] != "recruitment_research":
+            reason = "implementation_pending" if agent is None or agent.lifecycle.value != "implemented" else "route_not_integrated"
             return {
                 "routed_to": manager_id,
                 "status": "blocked",
-                "answer": f"The {manager_id} workflow is registered but not implemented yet.",
-                "evidence_status": "implementation_pending",
-                "execution_trace": [*trace, manager_id, "blocked_unimplemented_agent"],
+                "answer": f"The {manager_id} route is not enabled in this workflow release.",
+                "evidence_status": reason,
+                "execution_trace": [*trace, manager_id, "blocked_unavailable_route"],
             }
         return {
             "routed_to": manager_id,
