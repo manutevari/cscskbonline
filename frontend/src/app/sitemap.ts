@@ -2,21 +2,21 @@ import type { MetadataRoute } from "next";
 
 const SITE_URL = "https://www.cscskb.online";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const paths = [
-    "/",
-    "/about",
-    "/contact",
-    "/privacy",
-    "/disclaimer",
-    "/jobs-exams",
-    "/tata-water",
-    "/document-tools",
-  ];
+// Index only established public pages. Dashboard, preview, tool, and form
+// routes are intentionally omitted while they remain thin or utility-focused.
+const publicPages = [
+  { path: "/", priority: 1, changeFrequency: "daily" as const },
+  { path: "/about", priority: 0.7, changeFrequency: "monthly" as const },
+  { path: "/contact", priority: 0.7, changeFrequency: "monthly" as const },
+  { path: "/privacy", priority: 0.4, changeFrequency: "yearly" as const },
+  { path: "/disclaimer", priority: 0.4, changeFrequency: "yearly" as const },
+  { path: "/tata-water", priority: 0.7, changeFrequency: "monthly" as const },
+];
 
-  return paths.map((path) => ({
+export default function sitemap(): MetadataRoute.Sitemap {
+  return publicPages.map(({ path, priority, changeFrequency }) => ({
     url: new URL(path, SITE_URL).toString(),
-    changeFrequency: path === "/" ? "daily" : "weekly",
-    priority: path === "/" ? 1 : path === "/about" || path === "/contact" || path === "/privacy" || path === "/disclaimer" ? 0.6 : 0.7,
+    changeFrequency,
+    priority,
   }));
 }
