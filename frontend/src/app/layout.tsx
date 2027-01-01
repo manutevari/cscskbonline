@@ -6,7 +6,6 @@ import GlobalAssistants from "@/components/GlobalAssistants";
 import DocumentToolsShortcut from "@/components/DocumentToolsShortcut";
 import NewYearSplash from "@/components/NewYearSplash";
 import NewYearMarquee from "@/components/NewYearMarquee";
-import NewYearMarquee from "@/components/NewYearMarquee";
 
 const outfit = Outfit({
   variable: "--font-outfit",
