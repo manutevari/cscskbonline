@@ -8,15 +8,25 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/about",
     "/contact",
     "/privacy",
+    "/privacy-policy",
     "/disclaimer",
+    "/terms",
     "/jobs-exams",
     "/tata-water",
     "/document-tools",
+    "/services/aadhaar-update-shikohabad",
+    "/services/pan-card-shikohabad",
+    "/services/up-certificates-shikohabad",
+    "/services/pm-kisan-ayushman-shikohabad",
+    "/services/voter-id-shikohabad",
   ];
 
   return paths.map((path) => ({
     url: new URL(path, SITE_URL).toString(),
     changeFrequency: path === "/" ? "daily" : "weekly",
-    priority: path === "/" ? 1 : path === "/about" || path === "/contact" || path === "/privacy" || path === "/disclaimer" ? 0.6 : 0.7,
+    priority:
+      path === "/" ? 1 :
+      path.startsWith("/services/") ? 0.75 :
+      ["/about", "/contact", "/privacy", "/disclaimer", "/terms"].includes(path) ? 0.6 : 0.7,
   }));
 }

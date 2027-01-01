@@ -611,6 +611,8 @@ export default function Home() {
               <a href="/contact">Contact</a>
               <a href="/privacy">Privacy Policy</a>
               <a href="/disclaimer">Disclaimer</a>
+              <a href="/terms">Terms of Use</a>
+              <a href="/document-tools">Document Tools</a>
             </div>
           </div>
         </div>
