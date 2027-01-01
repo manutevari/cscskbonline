@@ -569,6 +569,7 @@ export default function Home() {
                     href: "https://wa.me/918937887070",
                     label: "WhatsApp",
                   },
+                  { icon: "in", bg: "#0a66c2", href: "https://www.linkedin.com/in/tevari", label: "LinkedIn" },
                   { icon: "▶️", bg: "#ff0000", href: "#" },
                   { icon: "📸", bg: "#e1306c", href: "#" },
                 ].map((s, i) => (
