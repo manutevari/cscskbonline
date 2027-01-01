@@ -13,14 +13,14 @@ export default function NewYearSplash() {
 
     if (!inNewYearWindow) return;
     setVisible(true);
-    const timeout = window.setTimeout(() => setVisible(false), 2000);
+    const timeout = window.setTimeout(() => setVisible(false), 30000);
     return () => window.clearTimeout(timeout);
   }, []);
 
   if (!visible) return null;
 
   return (
-    <div className="new-year-splash" role="status" aria-label="Happy New Year 2027 from Ankit Tiwari CSC Center">
+    <div className="new-year-splash" style={{ animationDuration: "30s" }} role="status" aria-label="Happy New Year 2027 from Ankit Tiwari CSC Center">
       <div className="new-year-spark new-year-spark-one">✦</div>
       <div className="new-year-spark new-year-spark-two">✧</div>
       <div className="new-year-spark new-year-spark-three">✦</div>
